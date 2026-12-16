@@ -26,7 +26,7 @@ import { globalOrchestrator, RequestPriority } from './requestOrchestrator';
 import { auth } from './firebase';
 
 const CLOUD_RUN_SHARED_ORIGIN =
-  'https://ais-pre-37sas3mekyso6nio5hh72d-849714710389.europe-west2.run.app';
+  'https://ais-pre-hdmhb346tvismci7gxzzy7-849714710389.europe-west2.run.app';
 
 export function isNativePlatform(): boolean {
   if (typeof window === 'undefined') return false;

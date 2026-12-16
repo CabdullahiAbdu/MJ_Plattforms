@@ -10,7 +10,7 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 export const SHARED_APP_URL =
-  'https://ais-pre-37sas3mekyso6nio5hh72d-849714710389.europe-west2.run.app';
+  'https://ais-pre-hdmhb346tvismci7gxzzy7-849714710389.europe-west2.run.app';
 
 export function usePWAInstall() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);

@@ -97,7 +97,7 @@ npm install
 npm run dev
 ```
 
-Kopiere `.env.example` nach `.env` und hinterlege `TMDB_API_KEY` sowie `VAULT_SECRET` (mind. 32 Zeichen). Die App startet unter `http://localhost:3000`.
+Kopiere `.env.example` nach `.env` und hinterlege `TMDB_API_KEY`. Alle übrigen Werte (Firebase-Projekt, Cloud-Run-Origin, Owner-Prüfung und Ephemeral-Vault-Key) werden automatisch aus der Laufzeitumgebung geladen; für persistentes 2FA über Cloud-Run-Neustarts hinweg kann optional `VAULT_SECRET` (mind. 32 Zeichen) gesetzt werden. Die App startet unter `http://localhost:3000`.
 
 ---
 

@@ -388,11 +388,15 @@ async function main() {
 
     assert.equal(isAuthorizedAdminOwner(null), false);
     assert.equal(
-      isAuthorizedAdminOwner({ uid: 'u1', email: 'attacker@example.com', provider: 'google.com' }),
+      isAuthorizedAdminOwner({ uid: 'u1', email: 'attacker@example.com', emailVerified: true, provider: 'google.com' }),
       false
     );
     assert.equal(
-      isAuthorizedAdminOwner({ uid: 'owner', email: 'infoc232@gmail.com', provider: 'google.com' }),
+      isAuthorizedAdminOwner({ uid: 'u2', email: 'infoc232@gmail.com', emailVerified: false, provider: 'password' }),
+      false
+    );
+    assert.equal(
+      isAuthorizedAdminOwner({ uid: 'owner', email: 'infoc232@gmail.com', emailVerified: true, provider: 'google.com' }),
       true
     );
 
@@ -423,13 +427,17 @@ async function main() {
     assert.equal(await verifyFirebaseIdToken(`Bearer ${algNoneHeader}.${forgedPayload}.sig`), null);
     assert.equal(await verifyFirebaseIdToken(undefined), null);
 
-    // 2. SEC-06: Explicit CORS allow-list rejects foreign .run.app origins
+    // 2. SEC-06: Explicit CORS allow-list auto-derived from Cloud Run APP_URL rejects foreign .run.app origins
     assert.equal(
-      isAllowedCorsOrigin('https://ais-dev-37sas3mekyso6nio5hh72d-849714710389.europe-west2.run.app'),
+      isAllowedCorsOrigin('https://ais-dev-hdmhb346tvismci7gxzzy7-849714710389.europe-west2.run.app'),
       true
     );
     assert.equal(
-      isAllowedCorsOrigin('https://ais-pre-37sas3mekyso6nio5hh72d-849714710389.europe-west2.run.app'),
+      isAllowedCorsOrigin('https://ais-pre-hdmhb346tvismci7gxzzy7-849714710389.europe-west2.run.app'),
+      true
+    );
+    assert.equal(
+      isAllowedCorsOrigin('https://custom.self.example', 'https://custom.self.example'),
       true
     );
     assert.equal(isAllowedCorsOrigin('capacitor://localhost'), true);

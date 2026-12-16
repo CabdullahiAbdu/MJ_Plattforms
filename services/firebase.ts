@@ -618,7 +618,7 @@ export async function createTvPairingSession(): Promise<TvPairingSessionResponse
   const origin =
     typeof window !== 'undefined' && window.location.origin.startsWith('http')
       ? window.location.origin
-      : 'https://ais-pre-37sas3mekyso6nio5hh72d-849714710389.europe-west2.run.app';
+      : 'https://ais-pre-hdmhb346tvismci7gxzzy7-849714710389.europe-west2.run.app';
   const res = await fetch(resolveApiBaseUrl('/api/auth/tv-session/create'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

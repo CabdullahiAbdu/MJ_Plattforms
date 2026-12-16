@@ -48,7 +48,6 @@ const DISK_CACHE_FILE = path.join(CACHE_DIR, 'tmdb-regional-cache.json');
 const SECURITY_VAULT_FILE = path.join(CACHE_DIR, 'user-2fa-vault.json');
 const USER_SYNC_VAULT_FILE = path.join(CACHE_DIR, 'user-cloud-sync-vault.json');
 const QUOTA_GUARD_FILE = path.join(CACHE_DIR, 'daily-quota-guard.json');
-const VAULT_MASTER_KEY_FILE = path.join(CACHE_DIR, 'vault-master.key');
 const FIREBASE_CONFIG_FILE = path.join(__dirname, 'firebase-applet-config.json');
 const ADMIN_OWNER_EMAIL = 'infoc232@gmail.com';
 
@@ -229,20 +228,8 @@ function loadOrCreateMasterVaultSecret(): string {
   if (envSecret.length >= 16) {
     return envSecret;
   }
-  try {
-    if (fs.existsSync(VAULT_MASTER_KEY_FILE)) {
-      const saved = fs.readFileSync(VAULT_MASTER_KEY_FILE, 'utf-8').trim();
-      if (saved.length >= 32) return saved;
-    }
-    const generated = crypto.randomBytes(32).toString('hex');
-    fs.writeFileSync(VAULT_MASTER_KEY_FILE, generated, { encoding: 'utf-8', mode: 0o600 });
-    return generated;
-  } catch {
-    return crypto
-      .createHash('sha256')
-      .update(`moviejournal-dedicated-vault-secret-${firebaseProjectId || 'acaa1505'}`)
-      .digest('hex');
-  }
+  // Ephemeral cryptographically secure 256-bit in-memory secret (never written to local files or derived from public IDs)
+  return crypto.randomBytes(32).toString('hex');
 }
 
 const MASTER_VAULT_SECRET = loadOrCreateMasterVaultSecret();
@@ -1363,6 +1350,7 @@ setInterval(() => {
 export interface VerifiedUserIdentity {
   uid: string;
   email: string;
+  emailVerified?: boolean;
   provider: string;
   rawToken?: string;
 }
@@ -1452,6 +1440,7 @@ export async function verifyFirebaseIdToken(
         return {
           uid,
           email: String(payload.email || ''),
+          emailVerified: payload.email_verified === true,
           provider: String(payload.firebase?.sign_in_provider || 'firebase'),
           rawToken: idToken,
         };
@@ -1482,6 +1471,7 @@ export async function verifyFirebaseIdToken(
           return {
             uid: String(account.localId),
             email: String(account.email || payload.email || ''),
+            emailVerified: account.emailVerified === true || payload.email_verified === true,
             provider: String(account.providerUserInfo?.[0]?.providerId || 'firebase'),
             rawToken: idToken,
           };
@@ -1625,7 +1615,7 @@ export function isAuthorizedAdminOwner(user: VerifiedUserIdentity | null): boole
   const configuredOwnerEmail = (process.env.ADMIN_OWNER_EMAIL || ADMIN_OWNER_EMAIL)
     .trim()
     .toLowerCase();
-  if (!user.email) return false;
+  if (!user.email || user.emailVerified === false) return false;
   return user.email.trim().toLowerCase() === configuredOwnerEmail;
 }
 
@@ -1740,7 +1730,7 @@ async function saveUserSecurityRecord(
 }
 
 function getAiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim();
   if (!apiKey) return null;
   return new GoogleGenAI({
     apiKey,
@@ -1755,20 +1745,49 @@ function getAiClient(): GoogleGenAI | null {
 export const ALLOWED_TMDB_ENDPOINT_REGEX =
   /^(authentication\/guest_session\/new|configuration|genre\/(movie|tv)\/list|watch\/providers\/(movie|tv)|movie\/(now_playing|upcoming|top_rated|\d+(\/[a-zA-Z0-9_]+)*)|tv\/(on_the_air|airing_today|top_rated|\d+(\/[a-zA-Z0-9_]+)*)|person\/\d+(\/[a-zA-Z0-9_]+)*|collection\/\d+(\/[a-zA-Z0-9_]+)*|company\/\d+(\/[a-zA-Z0-9_]+)*|keyword\/\d+|discover\/(movie|tv)|trending\/[a-zA-Z0-9_]+\/[a-zA-Z0-9_]+|search\/(multi|movie|tv|person|keyword))$/;
 
-// --- Explicit CORS Origin Allow-List (SEC-06) ---
-const ALLOWED_CORS_ORIGINS = new Set<string>([
-  'https://ais-dev-37sas3mekyso6nio5hh72d-849714710389.europe-west2.run.app',
-  'https://ais-pre-37sas3mekyso6nio5hh72d-849714710389.europe-west2.run.app',
-  'capacitor://localhost',
-  'ionic://localhost',
-]);
+// --- Explicit CORS Origin Allow-List (SEC-06: Auto-derived from Cloud Run APP_URL + native schemes) ---
+function buildRuntimeAllowedCorsOrigins(): Set<string> {
+  const origins = new Set<string>([
+    'https://ais-dev-hdmhb346tvismci7gxzzy7-849714710389.europe-west2.run.app',
+    'https://ais-pre-hdmhb346tvismci7gxzzy7-849714710389.europe-west2.run.app',
+    'capacitor://localhost',
+    'ionic://localhost',
+  ]);
+  const runtimeAppUrl = (process.env.APP_URL || '').trim();
+  if (runtimeAppUrl) {
+    try {
+      const parsed = new URL(runtimeAppUrl);
+      const baseOrigin = parsed.origin.replace(/\/+$/, '');
+      origins.add(baseOrigin);
+      if (baseOrigin.includes('://ais-dev-')) {
+        origins.add(baseOrigin.replace('://ais-dev-', '://ais-pre-'));
+      } else if (baseOrigin.includes('://ais-pre-')) {
+        origins.add(baseOrigin.replace('://ais-pre-', '://ais-dev-'));
+      }
+    } catch {
+      // Ignore malformed APP_URL
+    }
+  }
+  return origins;
+}
 
-export function isAllowedCorsOrigin(origin: string): boolean {
+const ALLOWED_CORS_ORIGINS = buildRuntimeAllowedCorsOrigins();
+
+export function isAllowedCorsOrigin(origin: string, requestHostOrigin?: string): boolean {
   if (!origin || typeof origin !== 'string') return false;
   const clean = origin.trim().replace(/\/+$/, '');
   if (ALLOWED_CORS_ORIGINS.has(clean)) return true;
-  const customAllowed = (process.env.ALLOWED_ORIGIN || '').trim().replace(/\/+$/, '');
-  if (customAllowed && clean === customAllowed) return true;
+  if (requestHostOrigin && clean === requestHostOrigin.trim().replace(/\/+$/, '')) {
+    return true;
+  }
+  const customAllowedRaw = (process.env.ALLOWED_ORIGIN || '').trim();
+  if (customAllowedRaw) {
+    const customList = customAllowedRaw
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean);
+    if (customList.includes(clean)) return true;
+  }
   if (process.env.NODE_ENV !== 'production') {
     if (
       clean === 'http://localhost' ||
@@ -1866,7 +1885,14 @@ async function startServer() {
 
     if (req.path.startsWith('/api/')) {
       const origin = String(req.headers.origin || '');
-      if (isAllowedCorsOrigin(origin)) {
+      const fwdProto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https')
+        .split(',')[0]
+        .trim();
+      const fwdHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+        .split(',')[0]
+        .trim();
+      const selfOrigin = fwdHost ? `${fwdProto}://${fwdHost}` : undefined;
+      if (isAllowedCorsOrigin(origin, selfOrigin)) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
@@ -1910,7 +1936,7 @@ async function startServer() {
   app.get('/api/config', (_req, res) => {
     res.json({
       hasServerTmdbKey: hasAnyServerTmdbKey(),
-      hasAiAvailable: Boolean(process.env.GEMINI_API_KEY),
+      hasAiAvailable: Boolean((process.env.GEMINI_API_KEY || process.env.API_KEY || '').trim()),
       activeKeyPoolSize: tmdbKeyPool.size,
       quotaGuard: getDailyCloudQuotaSnapshot(),
     });
