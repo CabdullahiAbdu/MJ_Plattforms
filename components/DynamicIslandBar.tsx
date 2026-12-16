@@ -28,10 +28,7 @@ export const DynamicIslandBar: React.FC<DynamicIslandBarProps> = ({
 
   return (
     <div
-      style={{
-        top: 'max(0.75rem, calc(env(safe-area-inset-top, 0px) + 0.35rem))',
-      }}
-      className="fixed left-1/2 -translate-x-1/2 z-[275] max-w-[92vw] pointer-events-none animate-fade-in"
+      className="fixed left-1/2 -translate-x-1/2 top-[max(0.75rem,calc(env(safe-area-inset-top,0px)+0.35rem))] md:top-[4.25rem] z-[275] max-w-[92vw] pointer-events-none animate-fade-in"
     >
       {notification ? (
         <div

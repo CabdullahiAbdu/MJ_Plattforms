@@ -203,7 +203,9 @@ export const ProviderView: React.FC<ProviderViewProps> = ({
     setCurrentProviderId(p.provider_id);
   };
 
-  const selectedGenreName = genres.find((g) => g.id === selectedGenre)?.name || 'All Genres';
+  const isDe = tmdb.getLanguage().toLowerCase().startsWith('de');
+  const selectedGenreName =
+    genres.find((g) => g.id === selectedGenre)?.name || (isDe ? 'Alle Genres' : 'All Genres');
   const currentProvider = providers.find((p) => p.provider_id === currentProviderId);
 
   useEffect(() => {
@@ -224,13 +226,10 @@ export const ProviderView: React.FC<ProviderViewProps> = ({
         <button
           type="button"
           onClick={onBack}
-          style={{
-            top: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))',
-            left: 'var(--fluid-page-px)',
-          }}
-          className="fixed z-50 bg-white/10 backdrop-blur-md p-2.5 rounded-full hover:bg-white/20 transition-all border border-white/10 active:scale-95"
+          aria-label={isDe ? 'Zurück' : 'Back'}
+          className="focusable-rounded fixed top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] md:top-[4.5rem] left-[var(--fluid-page-px)] z-50 w-11 h-11 flex items-center justify-center bg-black/70 backdrop-blur-xl rounded-full hover:bg-white/20 transition-colors border border-white/15 active:scale-95 cursor-pointer"
         >
-          <ChevronLeft size={22} />
+          <ChevronLeft size={20} />
         </button>
 
         <div
@@ -321,26 +320,26 @@ export const ProviderView: React.FC<ProviderViewProps> = ({
 
         {/* Filters */}
         <div className="flex flex-wrap items-center justify-center gap-3 mt-8 relative z-50 px-[var(--fluid-page-px)]">
-          <div className="bg-zinc-900/80 backdrop-blur-md p-1 rounded-xl flex border border-white/10">
+          <div className="bg-[#0E0E11]/90 backdrop-blur-md p-1 rounded-xl flex border border-white/10">
             <button
               type="button"
               onClick={() => setMediaType('movie')}
-              className={`px-4 py-1.5 rounded-lg text-[clamp(0.75rem,2.1vw,0.875rem)] font-bold transition-all ${
+              className={`min-h-[38px] px-4 py-1.5 rounded-lg text-[clamp(0.75rem,2.1vw,0.875rem)] font-bold transition-colors cursor-pointer ${
                 mediaType === 'movie'
                   ? 'bg-white text-black'
                   : 'text-zinc-400 hover:text-white'
               }`}
             >
-              Movies
+              {isDe ? 'Filme' : 'Movies'}
             </button>
             <button
               type="button"
               onClick={() => setMediaType('tv')}
-              className={`px-4 py-1.5 rounded-lg text-[clamp(0.75rem,2.1vw,0.875rem)] font-bold transition-all ${
+              className={`min-h-[38px] px-4 py-1.5 rounded-lg text-[clamp(0.75rem,2.1vw,0.875rem)] font-bold transition-colors cursor-pointer ${
                 mediaType === 'tv' ? 'bg-white text-black' : 'text-zinc-400 hover:text-white'
               }`}
             >
-              TV
+              {isDe ? 'Serien' : 'TV Shows'}
             </button>
           </div>
 
@@ -348,7 +347,7 @@ export const ProviderView: React.FC<ProviderViewProps> = ({
             <button
               type="button"
               onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-              className="flex items-center gap-2 bg-zinc-900/80 hover:bg-zinc-800 px-4 py-2 rounded-xl border border-white/10 font-bold text-[clamp(0.75rem,2.1vw,0.875rem)] backdrop-blur-md transition-all justify-between"
+              className="min-h-[44px] flex items-center gap-2 bg-[#0E0E11]/90 hover:bg-zinc-800 px-4 py-2 rounded-xl border border-white/10 font-bold text-[clamp(0.75rem,2.1vw,0.875rem)] backdrop-blur-md transition-colors justify-between cursor-pointer"
             >
               <span className="truncate max-w-[120px]">{selectedGenreName}</span>
               <ChevronDown
@@ -358,7 +357,7 @@ export const ProviderView: React.FC<ProviderViewProps> = ({
             </button>
 
             {isDropdownOpen && (
-              <div className="absolute top-full right-0 mt-2 w-56 bg-zinc-900/95 backdrop-blur-xl border border-white/10 rounded-xl shadow-2xl overflow-hidden z-[60] animate-fade-in max-h-72 overflow-y-auto no-scrollbar ios-touch-rail">
+              <div className="absolute top-full right-0 mt-2 w-56 bg-[#0E0E11]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-2xl overflow-hidden z-[60] animate-fade-in max-h-72 overflow-y-auto no-scrollbar ios-touch-rail">
                 <div className="py-2">
                   <button
                     type="button"
@@ -366,9 +365,9 @@ export const ProviderView: React.FC<ProviderViewProps> = ({
                       setSelectedGenre(null);
                       setIsDropdownOpen(false);
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm hover:bg-white/10 text-white font-medium border-b border-white/5"
+                    className="w-full text-left px-4 py-2.5 text-sm hover:bg-white/10 text-white font-semibold border-b border-white/5 cursor-pointer"
                   >
-                    All Genres
+                    {isDe ? 'Alle Genres' : 'All Genres'}
                   </button>
                   {genres.map((g) => (
                     <button
@@ -378,8 +377,8 @@ export const ProviderView: React.FC<ProviderViewProps> = ({
                         setSelectedGenre(g.id);
                         setIsDropdownOpen(false);
                       }}
-                      className={`w-full text-left px-4 py-2.5 text-sm hover:bg-white/10 font-medium ${
-                        selectedGenre === g.id ? 'text-indigo-400' : 'text-zinc-300'
+                      className={`w-full text-left px-4 py-2.5 text-sm hover:bg-white/10 font-medium cursor-pointer ${
+                        selectedGenre === g.id ? 'text-accent font-semibold' : 'text-zinc-300'
                       }`}
                     >
                       {g.name}
@@ -416,7 +415,11 @@ export const ProviderView: React.FC<ProviderViewProps> = ({
 
         {!loading && items.length === 0 && (
           <div className="text-center py-20 text-zinc-500 text-[length:var(--fluid-body)]">
-            <p>No content found for this provider in your region.</p>
+            <p>
+              {isDe
+                ? 'Keine Inhalte für diesen Anbieter in deiner Region gefunden.'
+                : 'No content found for this provider in your region.'}
+            </p>
           </div>
         )}
       </div>

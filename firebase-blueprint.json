@@ -515,6 +515,140 @@
         "itemCount",
         "updatedAtMs"
       ]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "PII-free public profile searchable by unique handle for friend connections.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "handle": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9_]{3,24}$"
+        },
+        "handleLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-z0-9_]{3,24}$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500
+        },
+        "favoriteGenres": {
+          "type": "array",
+          "description": "Up to 10 favorite TMDB genre IDs."
+        },
+        "updatedAtMs": {
+          "type": "number"
+        }
+      },
+      "required": ["uid", "handle", "handleLower", "displayName", "photoURL", "favoriteGenres", "updatedAtMs"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Pending or resolved friend request between two authenticated users.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromHandle": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toHandle": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"], "maxLength": 16 },
+        "createdAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["fromUid", "fromHandle", "fromName", "toUid", "toHandle", "status", "createdAtMs", "updatedAtMs"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Mutual friendship pair with deterministic sorted ID <uidA>_<uidB>.",
+      "type": "object",
+      "properties": {
+        "users": { "type": "array", "description": "Exactly 2 Firebase UIDs." },
+        "userHandles": { "type": "object" },
+        "userNames": { "type": "object" },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["users", "userHandles", "userNames", "createdAtMs"]
+    },
+    "MediaRecommendation": {
+      "title": "MediaRecommendation",
+      "description": "Direct movie or series recommendation sent between mutual friends with a personal note.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromHandle": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "fromName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pairId": { "type": "string", "minLength": 3, "maxLength": 260, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mediaId": { "type": "number" },
+        "mediaType": { "type": "string", "enum": ["movie", "tv"], "maxLength": 10 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "posterPath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "voteAverage": { "type": "number" },
+        "note": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["unread", "saved", "dismissed"], "maxLength": 16 },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["fromUid", "fromHandle", "fromName", "toUid", "pairId", "mediaId", "mediaType", "title", "posterPath", "voteAverage", "note", "status", "createdAtMs"]
+    },
+    "FriendActivity": {
+      "title": "FriendActivity",
+      "description": "Watch/rating activity shared strictly with current mutual friends via visibleToUids.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "handle": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "visibleToUids": { "type": "array", "description": "Owner UID + mutual friend UIDs (max 100)." },
+        "actionType": { "type": "string", "enum": ["watched_movie", "completed_season", "added_watchlist", "rated"], "maxLength": 24 },
+        "mediaId": { "type": "number" },
+        "mediaType": { "type": "string", "enum": ["movie", "tv"], "maxLength": 10 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "posterPath": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "rating": { "type": "number" },
+        "createdAtMs": { "type": "number" }
+      },
+      "required": ["uid", "handle", "displayName", "visibleToUids", "actionType", "mediaId", "mediaType", "title", "posterPath", "rating", "createdAtMs"]
+    },
+    "MatchSession": {
+      "title": "MatchSession",
+      "description": "Ephemeral 24h Firestore Match Night room for choosing a movie/series together.",
+      "type": "object",
+      "properties": {
+        "sessionCode": { "type": "string", "minLength": 6, "maxLength": 6, "pattern": "^[A-Z0-9]{6}$" },
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "region": { "type": "string", "minLength": 2, "maxLength": 5 },
+        "mood": { "type": "string", "minLength": 1, "maxLength": 32 },
+        "providerIds": { "type": "array", "description": "Up to 20 TMDB provider IDs." },
+        "deckItems": { "type": "array", "description": "Up to 25 compact candidate media items." },
+        "participants": { "type": "object" },
+        "participantIds": { "type": "array", "description": "Up to 6 participant UIDs." },
+        "votes": { "type": "object" },
+        "matchedMediaKeys": { "type": "array", "description": "Up to 25 matched composite keys." },
+        "status": { "type": "string", "enum": ["active", "closed"], "maxLength": 16 },
+        "expiresAtMs": { "type": "number" },
+        "createdAtMs": { "type": "number" },
+        "updatedAtMs": { "type": "number" }
+      },
+      "required": ["sessionCode", "hostUid", "hostName", "region", "mood", "providerIds", "deckItems", "participants", "participantIds", "votes", "matchedMediaKeys", "status", "expiresAtMs", "createdAtMs", "updatedAtMs"]
     }
   },
   "firestore": {
@@ -544,7 +678,7 @@
     },
     "/tmdbProxyQueue/{requestId}": {
       "schema": { "$ref": "#/entities/TmdbProxyQueueEntry" },
-      "description": "Zero-credential live proxy request queue processed by the Cloud Run server."
+      "description": "Deprecated queue locked against client access."
     },
     "/serverKeyVault/{vaultId}": {
       "schema": { "$ref": "#/entities/ServerKeyVaultEntry" },
@@ -553,6 +687,30 @@
     "/userSecurityVault/{userId}": {
       "schema": { "$ref": "#/entities/UserSecurityVaultEntry" },
       "description": "AES-256-GCM encrypted 2FA TOTP secrets and backup code hashes."
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "PII-free public profile searchable by unique @handle."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Friend connection requests between authenticated users."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Mutual friendships enabling direct recommendations and activity sharing."
+    },
+    "/recommendations/{recId}": {
+      "schema": { "$ref": "#/entities/MediaRecommendation" },
+      "description": "Direct movie & series recommendations sent between friends."
+    },
+    "/friendActivities/{activityId}": {
+      "schema": { "$ref": "#/entities/FriendActivity" },
+      "description": "Watch and rating activity feed visible strictly to accepted friends."
+    },
+    "/matchSessions/{sessionCode}": {
+      "schema": { "$ref": "#/entities/MatchSession" },
+      "description": "Realtime Firestore Match Night swipe sessions keyed by 6-char room code."
     }
   }
 }

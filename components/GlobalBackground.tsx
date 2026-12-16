@@ -11,29 +11,28 @@ interface GlobalBackgroundProps {
 /**
  * GlobalBackground (60fps GPU-Composited Ambient Layer)
  * -----------------------------------------------------
- * On Smart TVs (isTvMode), skips full-screen 40px Gaussian blur filters to preserve
- * 60fps D-Pad scroll performance on embedded TV GPUs (e.g. Hisense VIDAA 55U6KQ).
+ * Respects dataSaver mode to skip full-screen blur filters on constrained devices.
  */
 export const GlobalBackground: React.FC<GlobalBackgroundProps> = ({ imagePath, tmdb }) => {
   const ambientPath = useActiveAmbientImage();
-  const { isTvMode, dataSaver } = useConfig();
+  const { dataSaver } = useConfig();
   const effectivePath = imagePath !== undefined ? imagePath : ambientPath;
 
   const [currentImage, setCurrentImage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (isTvMode || dataSaver) return;
+    if (dataSaver) return;
     if (effectivePath && tmdb) {
       const url = tmdb.getImageUrl(effectivePath, 'w300');
       if (url && url !== currentImage) {
         setCurrentImage(url);
       }
     }
-  }, [effectivePath, tmdb, currentImage, isTvMode, dataSaver]);
+  }, [effectivePath, tmdb, currentImage, dataSaver]);
 
   if (!tmdb) return null;
 
-  if (isTvMode || dataSaver) {
+  if (dataSaver) {
     return (
       <div
         className="fixed inset-0 z-0 pointer-events-none bg-black"

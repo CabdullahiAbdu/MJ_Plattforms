@@ -37,6 +37,11 @@ export interface LibraryActionsContextValue {
   toggleShowFullyWatched: (showId: number) => void;
   exportLibraryJson: () => string;
   importLibraryJson: (rawJson: string) => boolean;
+  mergeImportedLibrary: (payload: {
+    watchlistItems?: MediaItem[];
+    watchedMovieIds?: number[];
+    watchedShowIds?: number[];
+  }) => { addedWatchlist: number; addedWatched: number };
   resetLibraryData: () => void;
 }
 
@@ -431,6 +436,84 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [setWatchlist, setWatchedMovies, setWatchedEpisodes, setManuallyWatchedShows, currentUser?.uid]
   );
 
+  const mergeImportedLibrary = useCallback(
+    (payload: {
+      watchlistItems?: MediaItem[];
+      watchedMovieIds?: number[];
+      watchedShowIds?: number[];
+    }): { addedWatchlist: number; addedWatched: number } => {
+      const nowMs = Date.now();
+      const existingWl = watchlistRef.current;
+      const existingKeys = new Set(
+        existingWl.map((w) => toMediaKey(w.id, resolveMediaType(w) === 'tv' ? 'tv' : 'movie'))
+      );
+
+      const newWlItems: MediaItem[] = [];
+      for (const raw of payload.watchlistItems || []) {
+        if (!raw || !raw.id) continue;
+        const mType: 'movie' | 'tv' = resolveMediaType(raw) === 'tv' ? 'tv' : 'movie';
+        const key = toMediaKey(raw.id, mType);
+        if (!existingKeys.has(key)) {
+          existingKeys.add(key);
+          delete removedWatchlistKeysRef.current[toFirestoreMediaKey(raw.id, mType)];
+          newWlItems.push({
+            ...raw,
+            media_type: mType,
+            ...({ _addedAtMs: nowMs } as any),
+          });
+        }
+      }
+
+      const nextWatchlist = [...newWlItems, ...existingWl];
+
+      const existingMovieSet = new Set(watchedMoviesRef.current);
+      let addedWatched = 0;
+      for (const mid of payload.watchedMovieIds || []) {
+        if (Number.isFinite(mid) && mid > 0 && !existingMovieSet.has(mid)) {
+          existingMovieSet.add(mid);
+          delete removedMoviesRef.current[String(mid)];
+          addedWatched++;
+        }
+      }
+      const nextWatchedMovies = Array.from(existingMovieSet);
+
+      const existingShowSet = new Set(manuallyWatchedShowsRef.current);
+      for (const sid of payload.watchedShowIds || []) {
+        if (Number.isFinite(sid) && sid > 0 && !existingShowSet.has(sid)) {
+          existingShowSet.add(sid);
+          delete removedShowsRef.current[String(sid)];
+          addedWatched++;
+        }
+      }
+      const nextWatchedShows = Array.from(existingShowSet);
+
+      watchlistRef.current = nextWatchlist;
+      watchedMoviesRef.current = nextWatchedMovies;
+      manuallyWatchedShowsRef.current = nextWatchedShows;
+
+      setWatchlist(nextWatchlist);
+      setWatchedMovies(nextWatchedMovies);
+      setManuallyWatchedShows(nextWatchedShows);
+
+      if (currentUser?.uid) {
+        scheduleAtomicVaultSync(currentUser.uid, {
+          watchlist: nextWatchlist,
+          watchedMovies: nextWatchedMovies,
+          manuallyWatchedShows: nextWatchedShows,
+        });
+      }
+
+      return { addedWatchlist: newWlItems.length, addedWatched };
+    },
+    [
+      setWatchlist,
+      setWatchedMovies,
+      setManuallyWatchedShows,
+      currentUser?.uid,
+      scheduleAtomicVaultSync,
+    ]
+  );
+
   const resetLibraryData = useCallback(() => {
     const oldWatchlist = [...watchlistRef.current];
     const nowMs = Date.now();
@@ -492,6 +575,7 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       toggleShowFullyWatched,
       exportLibraryJson,
       importLibraryJson,
+      mergeImportedLibrary,
       resetLibraryData,
     }),
     [
@@ -501,6 +585,7 @@ export const LibraryProvider: React.FC<{ children: React.ReactNode }> = ({ child
       toggleShowFullyWatched,
       exportLibraryJson,
       importLibraryJson,
+      mergeImportedLibrary,
       resetLibraryData,
     ]
   );

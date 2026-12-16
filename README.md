@@ -4,15 +4,15 @@
 
 # MovieJournal
 
-**Deine persönliche Kino-, Serien- & Streaming-Zentrale auf Netflix- und Apple-TV-Niveau.**  
-Entwickelt für **Web & PWA**, **iPhone / iPad (Capacitor iOS)** und **Smart-TVs (10-Foot D-Pad UI)**.
+**Deine persönliche Kino-, Serien-, Freunde- & Streaming-Zentrale.**  
+Entwickelt für **Web & PWA** sowie **iPhone / iPad (Capacitor iOS)** im kompromisslosen Obsidian-Editorial-Design.
 
 [![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)](#architektur--tech-stack)
 [![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)](#architektur--tech-stack)
 [![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)](#architektur--tech-stack)
 [![Firebase](https://img.shields.io/badge/Firebase-Auth_%26_Firestore-FFCA28?logo=firebase&logoColor=black)](#sicherheit--datenschutz-zero-trust)
 [![Cloud Run](https://img.shields.io/badge/Google_Cloud_Run-Stateless_Backend-4285F4?logo=googlecloud&logoColor=white)](#deployment--produktion)
-[![Tests](https://img.shields.io/badge/Readiness_Suite-14%2F14_Passed-10B981)](#qualitaetssicherung--automatisierte-tests)
+[![Tests](https://img.shields.io/badge/Readiness_Suite-17%2F17_Passed-10B981)](#qualitaetssicherung--cloud-guardian)
 
 </div>
 
@@ -20,30 +20,30 @@ Entwickelt für **Web & PWA**, **iPhone / iPad (Capacitor iOS)** und **Smart-TVs
 
 ## Überblick
 
-**MovieJournal** ist eine plattformübergreifende Entdeckungs- und Tracking-Plattform für Filme und Serien. Sie kombiniert aktuelle Katalog- und Streaming-Verfügbarkeitsdaten (**TMDB** & **JustWatch**) mit einem verschlüsselten, offline-fähigen Echtzeit-Bibliothekstresor (**Firebase Firestore**).
+**MovieJournal** ist eine plattformübergreifende Entdeckungs-, Tracking- und Social-Cinema-Plattform für Filme und Serien. Sie kombiniert aktuelle Katalog- und regionale Streaming-Verfügbarkeitsdaten (**TMDB** & **JustWatch**) mit einer gehärteten **Firebase Firestore**-Infrastruktur für Echtzeit-Bibliothekssynchronisation, Freundeslisten, direkte Filmempfehlungen und gemeinsame Match-Abende.
 
-Statt nur „zu funktionieren", ist MovieJournal kompromisslos auf **sofortige Reaktionszeit (<100 ms Optimistic-UI)**, **konstante 60 FPS** (auch auf leistungsschwächeren Smart-TVs) und eine **Zero-Trust-Sicherheitsarchitektur** ausgelegt.
+Statt überladener Spielereien setzt MovieJournal auf **sofortige Reaktionszeit (<100 ms Optimistic-UI)**, **Obsidian-Editorial-Typografie** (`Plus Jakarta Sans`, `DM Sans`, `JetBrains Mono`) und eine **Zero-Trust-Sicherheitsarchitektur**.
 
 ---
 
 ## Screenshots & Ansichten
 
-### 1. Startseite & Entdecken (Desktop / Apple TV 10-Foot Cinema UI)
-Großformatige Hero-Bühne, direkte Filterung nach deinen abonnierten Streaming-Diensten in Deutschland (Netflix, Apple TV+, Disney+, Prime Video, WOW) und flüssige `SmartRow`-Karussells mit sichtbarem TV-Fokus-Ring.
+### 1. Startseite & Entdecken (Editorial Desktop & Mobile)
+Großformatige Hero-Bühne, direkte Filterung nach deinen abonnierten Streaming-Diensten in der DACH-Region (Netflix, Apple TV+, Disney+, Prime Video, WOW, Paramount+, RTL+, Joyn+) und flüssige `SmartRow`-Karussells.
 
 ![MovieJournal Startseite & Entdecken](docs/screenshots/01-entdecken-cinema-home.svg)
 
 ---
 
-### 2. Detailansicht & Staffel-/Episoden-Tracker (Zero Layout-Shift)
-Übersichtliche Streaming-Flatrate-Anzeige (via JustWatch), offizieller Trailer-Player, eigene Bewertung und ein präziser Staffel- und Episoden-Fortschrittstracker ohne Layout-Sprünge (`CLS = 0`).
+### 2. Detailansicht, „Empfehlen“ & Staffel-/Episoden-Tracker (Zero Layout-Shift)
+Regionale Streaming-Flatrate-Anzeige (via JustWatch), offizieller Trailer-Player, 1-Klick-Empfehlung an Freunde mit persönlicher Notiz, eigene Bewertung und präziser Episoden-Fortschritt ohne Layout-Sprünge (`CLS = 0`).
 
 ![MovieJournal Detailansicht & Episoden-Tracker](docs/screenshots/02-detail-staffel-episoden.svg)
 
 ---
 
-### 3. Meine Bibliothek & Echtzeit-Cloud-Tresor (`userLibraryVault`)
-Deine gesamte Sammlung (Merkliste, gesehene Filme, Serien-Fortschritt) wird über ein deterministisches 1-Dokument-Protokoll (`/userLibraryVault/{uid}`) mit `persistentLocalCache` (IndexedDB) konflikt- und verlustfrei zwischen iPhone, iPad, Browser und Fernseher synchronisiert.
+### 3. Bibliothek, Abo-Hopper & Kino-DNA
+Deine Sammlung wird über `/userLibraryVault/{uid}` mit Offline-Persistenz zwischen iPhone, iPad und Desktop synchronisiert. Direkt integriert: der **DACH Abo-Hopper** (berechnet das effizienteste Streaming-Abo für deine Merkliste) und der **9:16 Kino-DNA Story-Card Generator**.
 
 ![MovieJournal Bibliothek & Cloud-Sync](docs/screenshots/03-bibliothek-watchlist-sync.svg)
 
@@ -56,21 +56,17 @@ Behalte kommende Kinostarts, Streaming-Premieren und neue Episoden deiner gemerk
 
 ---
 
-### 5. Mobile (iOS PWA / Capacitor) & Smart-TV / Zero-Trust-Sicherheit
-Adaptive Darstellung vom iPhone (inkl. Safe-Area für Dynamic Island, Touch-Ziele ≥ 44 px und Pinch-Zoom) bis zum 65-Zoll-Fernseher mit Fernbedienungs-Steuerung und QR-/Code-Login.
-
-![MovieJournal Mobile iOS & Smart-TV Architektur](docs/screenshots/05-mobile-ios-smarttv.svg)
-
----
-
 ## Kernfunktionen
 
-* **Entdecken & „Für Dich"-Empfehlungen:** Kuratierte Trends, Neuerscheinungen, Genre-Welten und personalisierte Vorschläge basierend auf deinem Sehverlauf und deinen deutschen Streaming-Anbietern.
-* **Nahtloses Serien- & Film-Tracking:** Filme und einzelne Serienepisoden mit einem Klick oder Tastendruck als gesehen markieren – sofortiges visuelles Feedback per Optimistic-UI.
-* **Echtzeit-Multi-Device-Sync:** Änderungen auf dem iPhone erscheinen verzögerungsfrei auf dem iPad, im Desktop-Browser und auf dem Smart-TV. Dank aktiviertem Firestore-Offline-Cache (`persistentMultipleTabManager`) funktioniert die App auch bei instabiler Verbindung.
-* **Smart-TV 10-Foot Modus & QR-Kopplung:** Vollständige D-Pad-/Pfeiltasten-Steuerung, automatische Hardware-Tier-Erkennung (`body.tv-light-ui` deaktiviert rechenintensive Unschärfe-Effekte auf TV-Prozessoren) und bequemer TV-Login per 6-stelligem Kopplungscode.
-* **Optionale 2-Faktor-Authentifizierung (TOTP 2FA):** Schutz deines Kontos mit jedem RFC-6238-kompatiblen Authenticator (Google Authenticator, Apple Passwörter, 1Password, Authy) inkl. Notfall-Wiederherstellungscodes.
-* **DSGVO-Werkzeuge direkt in der App:** Vollständiger Datenexport als JSON-Datei sowie restlose Kontolöschung (`userLibraryVault` + `userSecurityVault` + Firebase-Account) jederzeit in den Einstellungen.
+* **Freunde, Empfehlungen & Match-Abend (Firebase Firestore — kein Peer-to-Peer):**
+  * Öffentliches `@handle`-Profil (`/publicProfiles/{uid}` ohne E-Mail oder private Daten).
+  * Freundschaftsanfragen & gegenseitige Freundesliste (`/friendRequests`, `/friendships`).
+  * Direkte Film- und Serien-Empfehlungen mit persönlicher Notiz aus jeder Detailansicht heraus (`/recommendations`).
+  * Privates Freunde-Aktivitätsjournal (`/friendActivities`) und synchronisierter **Match-Abend** (`/matchSessions/{code}` mit 6-stelligem Raumcode und Live-Match-Erkennung).
+* **Universal-Wechsel-Importer:** Importiere bestehende Listen per Drag-and-Drop aus **Letterboxd (CSV)**, **IMDb (CSV)**, **Netflix-Verlauf (CSV)**, **Trakt / TV Time (JSON)** oder MovieJournal-Backups mit automatischem TMDB-Abgleich.
+* **Kino-DNA Story-Card (9:16 PNG):** Erzeugt lokal im Browser über HTML5 Canvas und einen SSRF-gesicherten `/api/poster-proxy` eine teilbare 1080×1920-Story-Grafik deiner Top-Genres, Kinozeit und Film-Archetypen.
+* **DACH Abo-Hopper:** Analysiert deine offene Watchlist gegen regionale Flatrate-Anbieter (`DE`/`AT`/`CH`), berechnet Kosten pro Titel und zeigt monatliches Einsparpotenzial.
+* **Optionale 2-Faktor-Authentifizierung (TOTP 2FA) & DSGVO-Kontrolle:** RFC-6238-Authenticator-Schutz, JSON-Export und vollständige Konto- & Cloud-Löschung direkt in den Einstellungen.
 
 ---
 
@@ -78,90 +74,53 @@ Adaptive Darstellung vom iPhone (inkl. Safe-Area für Dynamic Island, Touch-Ziel
 
 | Schicht | Technologie | Zweck & Besonderheiten |
 | :--- | :--- | :--- |
-| **Frontend** | React 19, TypeScript (Strict), Vite 6, Tailwind CSS | Code-Splitting nach Routen & Vendor-Chunks (`react-vendor`, `firebase-vendor`, `icons-vendor`), `IntersectionObserver`-SmartRows |
-| **Mobile & TV** | PWA (`manifest.json`, Service Worker) + Capacitor iOS | Safe-Area-Support, adaptive Bildgrößen (`w300`/`w500`), D-Pad Spatial-Fokus-Engine |
-| **Backend** | Node.js, Express (`server.ts`) auf Google Cloud Run | Zustandsloser Proxy & Security-Service, Singleflight Request-Coalescing, ETag- & Gzip-Unterstützung |
-| **Datenbank & Auth** | Firebase Authentication & Cloud Firestore | Einzige maßgebliche Quelle (`/userLibraryVault/{uid}`), Offline-Persistenz, strikte `isOwner`-Sicherheitsregeln |
-| **Externe APIs** | TMDB API & Google Gemini API | Serverseitig gekapselte API-Aufrufe (keine API-Schlüssel im Client-Code) |
+| **Frontend** | React 19, TypeScript (Strict), Vite 6, Tailwind CSS | Code-Splitting nach Routen & Vendor-Chunks, 3-Zonen-Desktop-Topbar + 5-Tab-Mobile-BottomNav |
+| **Mobile & PWA** | PWA (`manifest.json`, Service Worker) + Capacitor iOS | iOS Safe-Area-Support, Touch-Ziele ≥ 44 px, Haptik-Feedback, native Share-API |
+| **Backend** | Node.js, Express (`server.ts`) auf Google Cloud Run | Zustandsloser TMDB- & SSRF-gesicherter Poster-Proxy, Singleflight-Coalescing, ETag & Gzip |
+| **Datenbank & Auth** | Firebase Authentication & Cloud Firestore | `userLibraryVault`, Social-Collections (`publicProfiles`, `friendRequests`, `friendships`, `recommendations`, `friendActivities`, `matchSessions`) |
 
 ---
 
 ## Sicherheit & Datenschutz (Zero-Trust)
 
-MovieJournal setzt ein mehrschichtiges Sicherheitsmodell um:
-
-1. **Kryptografische JWT-Verifikation (Fail-Closed):**  
-   Jede geschützte Backend-Route prüft das Firebase-ID-Token (`RS256`) kryptografisch gegen Googles öffentliche X.509-Zertifikate (`securetoken@system.gserviceaccount.com`) inklusive `exp`, `aud` und `iss`. Unsignierte oder abgelaufene Tokens werden ausnahmslos abgewiesen.
-2. **AES-256-GCM Server-Tresor mit zufälligem Salt pro Datensatz (`v2`):**  
-   Sensible Geheimnisse (wie TOTP-2FA-Schlüssel) werden serverseitig mit `AES-256-GCM` und einem eigenen kryptografisch zufälligen 16-Byte-Salt (`scryptSync`) pro Eintrag verschlüsselt.
-3. **Gehärtete Firestore Security Rules:**  
-   Standardmäßiges `allow read, write: if false;` für alle internen Sammlungen (`regionalCache`, `serverKeyVault`, `tmdbProxyQueue`). Nutzer-Tresore (`userLibraryVault/{userId}`, `userSecurityVault/{userId}`) erlauben Zugriff ausschließlich für den verifizierten Eigentümer (`request.auth.uid == userId && data.uid == request.auth.uid`).
-4. **Rate-Limiting, CORS & Security-Header:**  
-   IP-basiertes Rate-Limiting hinter `trust proxy` mit festem Speicherdeckel (`MAX_RATE_BUCKETS = 5000`), explizite CORS-Allow-List sowie `Content-Security-Policy` (CSP), `Strict-Transport-Security` (HSTS), `X-Frame-Options` und `Permissions-Policy`.
+1. **Kryptografische JWT-Verifikation (Fail-Closed):** Jede geschützte Backend-Route prüft Firebase-ID-Tokens (`RS256`) gegen Googles öffentliche X.509-Zertifikate.
+2. **AES-256-GCM Server-Tresor (`v2`):** TOTP-2FA-Schlüssel werden mit eigenem kryptografisch zufälligem 16-Byte-Salt pro Datensatz verschlüsselt.
+3. **Gehärtete Firestore Security Rules:** Strikte Schema- & Eigentümerprüfung für alle Nutzer- und Social-Collections. Empfehlungen erfordern eine verifizierte gegenseitige Freundschaft; interne Server-Collections bleiben `allow read, write: if false`.
+4. **SSRF-gesicherter Poster-Proxy:** `/api/poster-proxy` akzeptiert ausschließlich strenge TMDB-Bildpfade (`^/[A-Za-z0-9_-]{4,64}\.(jpg|jpeg|png|webp)$`) mit expliziter Domain-Bindung auf `image.tmdb.org`.
 
 ---
 
 ## Lokale Entwicklung & Einrichtung
 
-### 1. Voraussetzungen
-* **Node.js** `>= 20.x`
-* Ein **TMDB API-Schlüssel** ([themoviedb.org](https://www.themoviedb.org/settings/api))
-* Ein **Firebase-Projekt** mit aktiviertem Authentication & Firestore
-
-### 2. Installation
 ```bash
 npm install
-```
-
-### 3. Umgebungsvariablen (`.env`)
-Kopiere `.env.example` nach `.env` und trage deine Server-Geheimnisse ein (siehe `.env.example`):
-
-```dotenv
-# TMDB API-Schlüssel (nur serverseitig gelesen)
-TMDB_API_KEY="dein_tmdb_api_key"
-
-# Optional: Gemini API-Schlüssel für KI-gestützte Empfehlungen
-GEMINI_API_KEY="dein_gemini_api_key"
-
-# Geheimer Masterschlüssel (mind. 32 Zeichen) für die AES-256-GCM Tresor-Verschlüsselung
-VAULT_SECRET="ein_langer_kryptografisch_zufaelliger_geheimschluessel"
-
-# Optional: Feste Firebase-UID und E-Mail des Admin-Eigentümers
-ADMIN_OWNER_UID="deine_firebase_owner_uid"
-ADMIN_OWNER_EMAIL="deine_owner_email@example.com"
-
-# Optional: Explizite Produktions-Domain für CORS
-ALLOWED_ORIGIN="https://deine-produktions-domain.de"
-```
-
-### 4. Entwicklungsserver starten
-```bash
 npm run dev
 ```
-Die Anwendung läuft anschließend unter `http://localhost:3000`.
+
+Kopiere `.env.example` nach `.env` und hinterlege `TMDB_API_KEY` sowie `VAULT_SECRET` (mind. 32 Zeichen). Die App startet unter `http://localhost:3000`.
 
 ---
 
-## Qualitätssicherung & Automatisierte Tests
+## Qualitätssicherung & Cloud Guardian
 
-Vor jedem Release können Build, strikte TypeScript-Prüfung und die 14-teilige Sicherheits- & Synchronisations-Test-Suite ausgeführt werden:
+MovieJournal enthält eine automatisierte Prüfpipeline für lokale Läufe und GitHub Actions (`.github/workflows/quality-and-design-guardian.yml`):
 
 ```bash
-# 1. Strikte TypeScript-Typprüfung (0 Fehler)
+# 1. Strikte TypeScript-Typprüfung
 npm run lint
 
-# 2. Produktions-Build mit Vendor-Chunk-Splitting erstellen
+# 2. Produktions-Build
 npm run build
 
-# 3. Automatisierte Security-, Performance- & 4-Geräte-Sync-Tests ausführen
+# 3. Design-, Security- & Bundle-Guardian
+npx tsx scripts/qualityGuardian.ts
+
+# 4. Automatisierte Readiness-, Social-, Importer- & Security-Test-Suite
 MOVIEJOURNAL_TEST_MODE=1 npx tsx tests/productionReadiness.test.ts
 ```
 
-Die Test-Suite verifiziert unter anderem:
-* Hardware-Tier-Klassifizierung (Hisense VIDAA TV, Low-End-Smartphones, High-End-Desktop)
-* Singleflight Request-Coalescing (50 parallele identische Anfragen → 1 Netzwerkaufruf)
-* 4-Geräte-Vault-Konvergenz und Payload-Kompaktierung (>80 % Größenreduktion)
-* Kryptografischen JWT-Fail-Closed-Schutz, AES-256-GCM-`v2`-Verschlüsselung, TOTP-2FA, CORS-Allow-List und CSP-Header
+### Automatisches Google Cloud / Gemini PR-Review aktivieren
+Hinterlege in deinem GitHub-Repository unter **Settings → Secrets and variables → Actions** das Secret `GEMINI_API_KEY` (aus deinem Google Cloud Projekt). Bei jedem Pull Request prüft der Workflow dann automatisch TypeScript, Build, Tests, den lokalen Design-Guardian sowie den Code-Diff mit Gemini 2.5 Pro auf Design-Konsistenz, Performance und Sicherheit.
 
 ---
 
@@ -172,7 +131,6 @@ Die Test-Suite verifiziert unter anderem:
 npm run build
 NODE_ENV=production npm start
 ```
-Der Express-Server liefert im Produktionsmodus (`NODE_ENV=production`) automatisch die komprimierten Assets aus `dist/` mit langlebigen `Cache-Control: public, max-age=31536000, immutable`-Headern für gehashte Bundles sowie den `/health`-Endpunkt für Cloud Run bereit.
 
 ### iOS (Capacitor)
 ```bash
@@ -185,10 +143,6 @@ npx cap open ios
 
 ## Rechtliche Hinweise & Quellenangaben
 
-* **TMDB-Attribution:**  
-  *This product uses the TMDB API but is not endorsed or certified by TMDB.*  
-  Filmdaten, Serienmetadaten, Poster und Hintergrundbilder stammen von [The Movie Database (TMDB)](https://www.themoviedb.org/).
-* **Streaming-Verfügbarkeit:**  
-  Informationen zur regionalen Streaming-Verfügbarkeit (Flatrate, Leihen, Kaufen) werden über TMDB in Zusammenarbeit mit **[JustWatch](https://www.justwatch.com/)** bereitgestellt.
-* **Kein Streaming-Anbieter:**  
-  MovieJournal ist ein reines Entdeckungs-, Katalog- und Tracking-Werkzeug und hostet oder streamt selbst keine urheberrechtlich geschützten Filme oder Serien.
+* **TMDB-Attribution:** *This product uses the TMDB API but is not endorsed or certified by TMDB.*
+* **Streaming-Verfügbarkeit:** Bereitgestellt über TMDB in Zusammenarbeit mit **[JustWatch](https://www.justwatch.com/)**.
+* **Kein Streaming-Anbieter:** MovieJournal ist ein Entdeckungs-, Social- und Tracking-Werkzeug und hostet selbst keine geschützten Medieninhalte.

@@ -31,6 +31,7 @@ export const HeroItem: React.FC<HeroItemProps> = ({ items, tmdb, onPlay, onDetai
   }, [items]);
 
   const realIndex = items.length > 0 ? index % items.length : 0;
+  const isDe = tmdb.getLanguage().toLowerCase().startsWith('de');
 
   useEffect(() => {
     setIndex(0);
@@ -195,36 +196,31 @@ export const HeroItem: React.FC<HeroItemProps> = ({ items, tmdb, onPlay, onDetai
                     {item.overview}
                   </p>
 
-                  <div
-                    data-tv-row={isActive ? 'true' : undefined}
-                    className="flex items-center gap-2.5 pt-1"
-                  >
+                  <div className="flex items-center gap-2.5 pt-1">
                     <button
                       type="button"
                       tabIndex={isActive ? 0 : -1}
-                      data-tv-ignore={!isActive ? 'true' : undefined}
                       onClick={() => handleAction(onPlay, item)}
                       style={{
-                        height: 'clamp(2.35rem, 5.2dvh, 2.9rem)',
+                        height: 'clamp(2.65rem, 5.2dvh, 2.95rem)',
                         paddingInline: 'clamp(1rem, 2.5vw, 1.5rem)',
                         fontSize: 'clamp(0.75rem, calc(0.7rem + 0.18vw), 0.88rem)',
                       }}
-                      className="focusable-rounded bg-white text-black rounded-xl font-bold transition-all flex items-center gap-2 shadow-lg hover:bg-zinc-200 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="focusable-rounded bg-white text-black rounded-xl font-bold transition-colors flex items-center gap-2 shadow-lg hover:bg-zinc-200 active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Play size={15} fill="currentColor" />
-                      <span>Play Trailer</span>
+                      <span>{isDe ? 'Trailer abspielen' : 'Play Trailer'}</span>
                     </button>
                     <button
                       type="button"
                       tabIndex={isActive ? 0 : -1}
-                      data-tv-ignore={!isActive ? 'true' : undefined}
                       onClick={() => handleAction(onDetails, item)}
                       style={{
-                        height: 'clamp(2.35rem, 5.2dvh, 2.9rem)',
+                        height: 'clamp(2.65rem, 5.2dvh, 2.95rem)',
                         paddingInline: 'clamp(1rem, 2.5vw, 1.5rem)',
                         fontSize: 'clamp(0.75rem, calc(0.7rem + 0.18vw), 0.88rem)',
                       }}
-                      className="focusable-rounded bg-white/12 backdrop-blur-xl border border-white/15 text-white rounded-xl font-bold hover:bg-white/20 transition-all flex items-center gap-2 shadow-lg active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="focusable-rounded bg-white/12 backdrop-blur-xl border border-white/15 text-white rounded-xl font-bold hover:bg-white/20 transition-colors flex items-center gap-2 shadow-lg active:scale-95 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <Info size={15} />
                       <span>Details</span>
@@ -237,29 +233,31 @@ export const HeroItem: React.FC<HeroItemProps> = ({ items, tmdb, onPlay, onDetai
         })}
       </div>
 
-      {/* Pagination Indicators (Pointer-only, ignored by TV D-Pad) */}
+      {/* Pagination Indicators */}
       <div
         style={{
-          bottom: 'clamp(0.85rem, 2vw, 1.75rem)',
+          bottom: 'clamp(0.6rem, 1.8vw, 1.5rem)',
           right: 'clamp(1rem, 3vw, 2.25rem)',
         }}
-        className="absolute z-30 flex gap-1.5"
+        className="absolute z-30 flex items-center gap-1"
       >
         {items.map((_, idx) => (
           <button
             type="button"
-            tabIndex={-1}
-            data-tv-ignore="true"
             key={idx}
             onClick={() => {
               setIsTransitioning(true);
               setIndex(idx);
             }}
-            className={`h-1.5 rounded-full transition-all duration-300 shadow ${
-              idx === realIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/30 hover:bg-white/60'
-            }`}
-            aria-label={`Go to slide ${idx + 1}`}
-          />
+            className="focusable-rounded py-2 px-0.5 flex items-center justify-center cursor-pointer"
+            aria-label={isDe ? `Zu Highlight ${idx + 1}` : `Go to slide ${idx + 1}`}
+          >
+            <span
+              className={`block h-1.5 rounded-full transition-all duration-300 ${
+                idx === realIndex ? 'w-6 bg-white' : 'w-1.5 bg-white/35 hover:bg-white/65'
+              }`}
+            />
+          </button>
         ))}
       </div>
     </div>

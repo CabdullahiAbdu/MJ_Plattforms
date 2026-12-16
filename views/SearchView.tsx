@@ -195,10 +195,10 @@ const ProviderWheel3D = React.memo<ProviderWheel3DProps>(
                 e.stopPropagation();
                 navigateCarousel('prev');
               }}
-              aria-label="Previous streaming service"
-              className="focusable-rounded absolute left-3 md:left-16 z-40 p-2.5 bg-white/10 hover:bg-white/25 rounded-full backdrop-blur-md transition-colors"
+              aria-label="Vorheriger Streaming-Dienst"
+              className="focusable-rounded absolute left-3 md:left-16 z-40 w-11 h-11 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-md transition-colors cursor-pointer"
             >
-              <ChevronLeft size={22} />
+              <ChevronLeft size={20} />
             </button>
             <button
               type="button"
@@ -206,10 +206,10 @@ const ProviderWheel3D = React.memo<ProviderWheel3DProps>(
                 e.stopPropagation();
                 navigateCarousel('next');
               }}
-              aria-label="Next streaming service"
-              className="focusable-rounded absolute right-3 md:right-16 z-40 p-2.5 bg-white/10 hover:bg-white/25 rounded-full backdrop-blur-md transition-colors"
+              aria-label="Nächster Streaming-Dienst"
+              className="focusable-rounded absolute right-3 md:right-16 z-40 w-11 h-11 flex items-center justify-center bg-white/10 hover:bg-white/20 rounded-full backdrop-blur-md transition-colors cursor-pointer"
             >
-              <ChevronRight size={22} />
+              <ChevronRight size={20} />
             </button>
           </>
         )}
@@ -255,7 +255,7 @@ const ProviderWheel3D = React.memo<ProviderWheel3DProps>(
                   src={tmdb.getImageUrl(p.logo_path, 'w200')}
                   fallbackTitle={p.provider_name}
                   className={`w-full h-full object-cover rounded-2xl shadow-lg ${
-                    isActive ? 'shadow-[0_0_28px_rgba(255,255,255,0.28)]' : ''
+                    isActive ? 'ring-2 ring-white/80' : ''
                   }`}
                   draggable={false}
                 />
@@ -641,8 +641,11 @@ export const SearchView: React.FC<SearchViewProps> = ({
         setIsSearchExpanded(false);
       }
     };
-    window.addEventListener('mj:tv-back', onTvBack);
-    return () => window.removeEventListener('mj:tv-back', onTvBack);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onTvBack(e);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [isDropdownOpen, activeKeyword, searchQuery, isSearchExpanded]);
 
   const lastElementRef = useCallback(
@@ -834,14 +837,15 @@ export const SearchView: React.FC<SearchViewProps> = ({
             </div>
           </div>
 
-          {/* Dedicated Fluid Search Input Bar + Smart TV D-Pad Quick Keyboard when Expanded */}
+          {/* Dedicated Fluid Search Input Bar */}
           {(isSearchExpanded || searchQuery) && (
-            <div className="w-[min(94vw,680px)] flex flex-col items-center gap-2.5 animate-fade-in">
-              <div className="w-full flex items-center bg-zinc-950/95 border border-white/15 rounded-full px-4 py-2.5 shadow-2xl">
+            <div className="w-[min(94vw,680px)] animate-fade-in">
+              <div className="w-full flex items-center bg-[#0E0E11]/95 border border-white/15 focus-within:border-white/35 rounded-full pl-4 pr-1.5 py-1.5 shadow-xl transition-colors">
                 <Search size={16} className="text-zinc-400 mr-2.5 shrink-0" />
                 <input
                   ref={searchInputRef}
-                  type="text"
+                  type="search"
+                  enterKeyHint="search"
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchPage(1);
@@ -852,7 +856,7 @@ export const SearchView: React.FC<SearchViewProps> = ({
                       ? 'Filme, Serien, Schauspieler oder Themen suchen...'
                       : 'Search movies, shows, actors, or themes...'
                   }
-                  className="bg-transparent border-none outline-none text-white font-medium text-[clamp(0.8125rem,2.2vw,0.95rem)] w-full placeholder-zinc-500"
+                  className="bg-transparent border-none outline-none text-white font-medium text-[clamp(0.875rem,2.2vw,0.95rem)] w-full py-1.5 placeholder-zinc-500"
                 />
                 <button
                   type="button"
@@ -860,60 +864,11 @@ export const SearchView: React.FC<SearchViewProps> = ({
                     setSearchQuery('');
                     setIsSearchExpanded(false);
                   }}
-                  aria-label="Clear search"
-                  className="ml-2 p-1 text-zinc-400 hover:text-white"
+                  aria-label={isDe ? 'Suche schließen' : 'Clear search'}
+                  className="ml-1 w-10 h-10 rounded-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-white/10 transition-colors shrink-0 cursor-pointer"
                 >
                   <X size={16} />
                 </button>
-              </div>
-
-              {/* D-Pad On-Screen Quick Keyboard Bar (for Smart TV & Remote Navigation without OS Keyboard Overlay) */}
-              <div className="w-full bg-zinc-950/90 border border-white/10 rounded-2xl p-2 shadow-xl">
-                <div className="flex flex-wrap items-center justify-center gap-1">
-                  {'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split('').map((ch) => (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => {
-                        setSearchPage(1);
-                        setSearchQuery((prev) => prev + ch.toLowerCase());
-                      }}
-                      className="min-w-[30px] h-8 px-1.5 rounded-lg bg-white/[0.06] hover:bg-white/20 text-xs font-bold text-zinc-200 hover:text-white transition-colors active:scale-95"
-                    >
-                      {ch}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchPage(1);
-                      setSearchQuery((prev) => prev + ' ');
-                    }}
-                    className="h-8 px-3 rounded-lg bg-white/[0.08] hover:bg-white/20 text-[11px] font-bold text-zinc-200 hover:text-white transition-colors active:scale-95"
-                  >
-                    {isDe ? 'Leertaste' : 'Space'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchPage(1);
-                      setSearchQuery((prev) => prev.slice(0, -1));
-                    }}
-                    className="h-8 px-2.5 rounded-lg bg-white/[0.08] hover:bg-white/20 text-xs font-bold text-zinc-200 hover:text-white transition-colors active:scale-95"
-                  >
-                    ⌫
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchPage(1);
-                      setSearchQuery('');
-                    }}
-                    className="h-8 px-2.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-[11px] font-bold text-red-300 transition-colors active:scale-95"
-                  >
-                    {isDe ? 'Löschen' : 'Clear'}
-                  </button>
-                </div>
               </div>
             </div>
           )}

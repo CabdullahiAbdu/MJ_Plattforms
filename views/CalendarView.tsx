@@ -21,11 +21,13 @@ interface ReleaseCardProps {
 }
 
 const ReleaseCard: React.FC<ReleaseCardProps> = ({ item, isHero, tmdb, onExpand }) => {
+  const isDe = tmdb.getLanguage().toLowerCase().startsWith('de');
   const numVote = Number(item?.vote_average || 0);
   const rating = Number.isFinite(numVote) && numVote > 0 ? numVote.toFixed(1) : null;
   const year = String(item?.release_date || item?.first_air_date || '').split('-')[0];
   const mType = resolveMediaType(item);
-  const typeLabel = mType === 'tv' ? 'Series' : 'Movie';
+  const typeLabel =
+    mType === 'tv' ? (isDe ? 'Serie' : 'Series') : isDe ? 'Film' : 'Movie';
 
   if (isHero) {
     return (
@@ -60,7 +62,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = ({ item, isHero, tmdb, onExpand 
               {typeLabel}
             </span>
             {rating && (
-              <span className="flex items-center gap-1 text-yellow-400 text-xs font-bold tabular-nums font-mono">
+              <span className="flex items-center gap-1 text-yellow-400 text-xs font-bold tabular-nums">
                 <Star size={10} fill="currentColor" /> {rating}
               </span>
             )}
@@ -117,7 +119,7 @@ const ReleaseCard: React.FC<ReleaseCardProps> = ({ item, isHero, tmdb, onExpand 
           {year && (
             <>
               <span className="w-1 h-1 rounded-full bg-zinc-500" />
-              <span className="text-[10px] font-bold text-zinc-400 tabular-nums font-mono">
+              <span className="text-[11px] font-semibold text-zinc-400 tabular-nums">
                 {year}
               </span>
             </>
@@ -255,10 +257,10 @@ const MonthWheel3D = React.memo<MonthWheel3DProps>(
             e.stopPropagation();
             navigateMonthWheel('prev');
           }}
-          aria-label="Previous month"
-          className="absolute left-2 md:left-16 z-40 p-2.5 bg-white/5 hover:bg-white/20 rounded-full backdrop-blur-md transition-colors hidden md:block"
+          aria-label={languageCode.startsWith('de') ? 'Vorheriger Monat' : 'Previous month'}
+          className="absolute left-2 md:left-16 z-40 w-11 h-11 bg-white/[0.06] hover:bg-white/[0.16] rounded-full backdrop-blur-md transition-colors hidden md:flex items-center justify-center cursor-pointer"
         >
-          <ChevronLeft size={22} />
+          <ChevronLeft size={21} />
         </button>
         <button
           type="button"
@@ -266,10 +268,10 @@ const MonthWheel3D = React.memo<MonthWheel3DProps>(
             e.stopPropagation();
             navigateMonthWheel('next');
           }}
-          aria-label="Next month"
-          className="absolute right-2 md:right-16 z-40 p-2.5 bg-white/5 hover:bg-white/20 rounded-full backdrop-blur-md transition-colors hidden md:block"
+          aria-label={languageCode.startsWith('de') ? 'Nächster Monat' : 'Next month'}
+          className="absolute right-2 md:right-16 z-40 w-11 h-11 bg-white/[0.06] hover:bg-white/[0.16] rounded-full backdrop-blur-md transition-colors hidden md:flex items-center justify-center cursor-pointer"
         >
-          <ChevronRight size={22} />
+          <ChevronRight size={21} />
         </button>
 
         <div className="relative w-full h-full flex items-center justify-center transform-style-3d">
@@ -312,7 +314,7 @@ const MonthWheel3D = React.memo<MonthWheel3DProps>(
                     : 'transition-all duration-350 ease-[cubic-bezier(0.22,1,0.36,1)]'
                 } ${
                   isActive
-                    ? 'bg-white text-black shadow-[0_0_36px_rgba(255,255,255,0.28)]'
+                    ? 'bg-white text-black shadow-2xl'
                     : 'bg-zinc-900/90 text-zinc-300 shadow-2xl'
                 }`}
               >
@@ -496,7 +498,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ tmdb, watchlist, onE
             >
               {dayName}
             </span>
-            <span className="tabular-nums font-mono">{dayNum}</span>
+            <span className="tabular-nums">{dayNum}</span>
           </div>
         </div>
         <div className="h-px bg-gradient-to-r from-transparent via-white/20 to-transparent flex-1" />
@@ -568,7 +570,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({ tmdb, watchlist, onE
       {/* --- DAY-BY-DAY RELEASE SCHEDULE --- */}
       {loading ? (
         <div className="flex flex-col items-center justify-center h-[42vh] space-y-6">
-          <div className="w-9 h-9 border-3 border-white border-t-transparent rounded-full animate-spin" />
+          <div className="w-9 h-9 border-2 border-white/75 border-t-transparent rounded-full animate-spin" />
         </div>
       ) : sortedDates.length === 0 ? (
         <div className="flex flex-col items-center justify-center h-[42vh] opacity-45 text-center">

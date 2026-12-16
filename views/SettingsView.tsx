@@ -23,8 +23,12 @@ import {
   Wifi,
   Play,
   Info,
+  Users,
 } from '../components/Icons';
 import { SafeImage } from '../components/SafeImage';
+import { UniversalImportModal } from '../components/UniversalImportModal';
+import { MediaItem } from '../types';
+import { useSocial } from '../context/SocialContext';
 import {
   User,
   getTwoFactorStatus,
@@ -32,10 +36,8 @@ import {
   enableTwoFactor,
   disableTwoFactor,
   TwoFactorSetupResponse,
-  approveTvPairingSession,
   deleteUserAccountAndCloudData,
 } from '../services/firebase';
-import { TvModePreference } from '../context/ConfigContext';
 import { haptics } from '../services/haptics';
 
 interface SettingsViewProps {
@@ -47,6 +49,12 @@ interface SettingsViewProps {
   onResetLibrary: () => void;
   onExportLibrary: () => string;
   onImportLibrary: (rawJson: string) => { ok: boolean; count: number; error?: string };
+  onMergeImportedLibrary?: (payload: {
+    watchlistItems?: MediaItem[];
+    watchedMovieIds?: number[];
+    watchedShowIds?: number[];
+  }) => { addedWatchlist: number; addedWatched: number };
+  onOpenFriends?: () => void;
   onNotify: (msg: string, type?: 'success' | 'info') => void;
   currentTheme: string;
   setTheme: (theme: string) => void;
@@ -58,9 +66,6 @@ interface SettingsViewProps {
   setDataSaver: (val: boolean) => void;
   includeAdult: boolean;
   setIncludeAdult: (val: boolean) => void;
-  tvMode: TvModePreference;
-  setTvMode: (val: TvModePreference) => void;
-  isTvMode: boolean;
   currentUser: User | null;
   isCloudSynced: boolean;
   openAuthModal: () => void;
@@ -115,7 +120,6 @@ type SheetType =
   | 'region'
   | 'language'
   | 'twoFactor'
-  | 'tvPairing'
   | 'legal'
   | 'iosInstall'
   | null;
@@ -134,6 +138,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   onResetLibrary,
   onExportLibrary,
   onImportLibrary,
+  onMergeImportedLibrary,
+  onOpenFriends,
   onNotify,
   currentTheme,
   setTheme,
@@ -145,15 +151,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   setDataSaver,
   includeAdult,
   setIncludeAdult,
-  tvMode,
-  setTvMode,
-  isTvMode,
   currentUser,
   isCloudSynced,
   openAuthModal,
   logoutUser,
 }) => {
+  const { myProfile } = useSocial();
   const [activeSheet, setActiveSheet] = useState<SheetType>(null);
+  const [isUniversalImportOpen, setIsUniversalImportOpen] = useState(false);
   const [availableProviders, setAvailableProviders] = useState<WatchProvider[]>(FALLBACK_PROVIDERS);
   const [providerSearch, setProviderSearch] = useState('');
   const [confirmingReset, setConfirmingReset] = useState(false);
@@ -203,56 +208,17 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [twoFactorBusy, setTwoFactorBusy] = useState<boolean>(false);
   const [twoFactorError, setTwoFactorError] = useState<string | null>(null);
 
-  // Smart TV 6-Digit Pairing State (for linking TV from iPhone)
-  const [tvCodeInput, setTvCodeInput] = useState<string>('');
-  const [tvApproveBusy, setTvApproveBusy] = useState<boolean>(false);
-  const [tvApproveError, setTvApproveError] = useState<string | null>(null);
-
   const isDe = currentLanguage.toLowerCase().startsWith('de');
 
-  // Close active settings sheet on TV Remote Back button
+  // Close active settings sheet on Escape key
   useEffect(() => {
     if (!activeSheet) return;
-    const onTvBack = (e: Event) => {
-      e.preventDefault();
-      setActiveSheet(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveSheet(null);
     };
-    window.addEventListener('mj:tv-back', onTvBack);
-    return () => window.removeEventListener('mj:tv-back', onTvBack);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [activeSheet]);
-
-  const handleApproveTvByCode = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = tvCodeInput.replace(/[^0-9]/g, '').trim();
-    if (clean.length !== 6) {
-      setTvApproveError(
-        isDe
-          ? 'Bitte gib den 6-stelligen TV-Code ein.'
-          : 'Please enter the 6-digit TV pairing code.'
-      );
-      return;
-    }
-    setTvApproveError(null);
-    setTvApproveBusy(true);
-    try {
-      await approveTvPairingSession(clean);
-      setTvCodeInput('');
-      setActiveSheet(null);
-      onNotify(
-        isDe
-          ? 'Smart TV erfolgreich mit deinem Konto angemeldet!'
-          : 'Smart TV successfully signed in to your account!',
-        'success'
-      );
-    } catch (err: any) {
-      setTvApproveError(
-        err?.message ||
-          (isDe ? 'Koppelung fehlgeschlagen.' : 'Failed to pair Smart TV.')
-      );
-    } finally {
-      setTvApproveBusy(false);
-    }
-  };
 
   const refreshSecurityInfo = useCallback(async () => {
     if (!currentUser) return;
@@ -916,100 +882,65 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           </div>
         </section>
 
-        {/* 4B. SMART TV & HISENSE VIDAA OS */}
+        {/* 4B. SOZIALES PROFIL & WECHSEL-IMPORTER */}
         <section>
           <h3 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 mb-2">
-            {isDe ? 'Smart TV & Hisense VIDAA OS' : 'Smart TV & Hisense VIDAA OS'}
+            {isDe ? 'Freunde & Wechsel-Import' : 'Friends & Library Migration'}
           </h3>
 
           <div className="divide-y divide-white/[0.08] border-y border-white/[0.08]">
-            {/* Row 1: Smart TV / Fernbedienungs-Modus (Auto / Ein / Aus) */}
-            <div className="py-4 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3.5 min-w-0">
-                <Tv size={18} className="text-zinc-400 shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-[clamp(0.925rem,2.2vw,1rem)] font-medium text-white truncate">
-                    {isDe ? 'Smart TV Modus (D-Pad)' : 'Smart TV Mode (D-Pad)'}
-                  </div>
-                  <div className="text-xs text-zinc-500 truncate mt-0.5">
-                    {isTvMode
-                      ? isDe
-                        ? 'Aktiv · TV-Fernbedienung & Fokusring eingeschaltet'
-                        : 'Active · TV remote & focus ring enabled'
-                      : isDe
-                      ? 'Steuerkreuz, Back-Taste (461) & 10-Foot-Skalierung'
-                      : 'D-Pad, Back key (461) & 10-foot scaling'}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1 p-1 rounded-full bg-white/[0.06] border border-white/10 shrink-0">
-                {(
-                  [
-                    { id: 'auto', labelDe: 'Auto', labelEn: 'Auto' },
-                    { id: 'on', labelDe: 'An', labelEn: 'On' },
-                    { id: 'off', labelDe: 'Aus', labelEn: 'Off' },
-                  ] as const
-                ).map((opt) => {
-                  const active = tvMode === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => {
-                        setTvMode(opt.id);
-                        onNotify(
-                          isDe
-                            ? `Smart TV Modus: ${opt.labelDe}`
-                            : `Smart TV Mode: ${opt.labelEn}`,
-                          'info'
-                        );
-                      }}
-                      className={`px-2.5 py-1 rounded-full text-xs font-bold transition-all ${
-                        active
-                          ? 'bg-white text-black shadow-sm'
-                          : 'text-zinc-400 hover:text-white'
-                      }`}
-                    >
-                      {isDe ? opt.labelDe : opt.labelEn}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Row 2: Fernseher per 6-stelligem Code koppeln & VIDAA Setup Guide */}
-            <button
-              type="button"
-              onClick={() => {
-                setTvApproveError(null);
-                setActiveSheet('tvPairing');
-              }}
-              className="w-full py-4 flex items-center justify-between gap-3 hover:opacity-80 active:opacity-60 transition-opacity text-left"
-            >
-              <div className="flex items-center gap-3.5 min-w-0">
-                <Key size={18} className="text-zinc-400 shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-[clamp(0.925rem,2.2vw,1rem)] font-medium text-white truncate">
-                    {isDe
-                      ? 'Fernseher per Code anmelden & VIDAA Setup'
-                      : 'Pair Smart TV via Code & VIDAA Setup'}
-                  </div>
-                  <div className="text-xs text-zinc-500 truncate mt-0.5">
-                    {isDe
-                      ? '6-stelliger TV-Code & Hisense 27753790 App-Installation'
-                      : '6-digit TV code & Hisense 27753790 app installation'}
+            {onOpenFriends && (
+              <button
+                type="button"
+                onClick={onOpenFriends}
+                className="w-full py-4 flex items-center justify-between gap-3 hover:opacity-80 active:opacity-60 transition-opacity text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Users size={18} className="text-zinc-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[clamp(0.925rem,2.2vw,1rem)] font-medium text-white truncate">
+                      {isDe ? 'Öffentliches @handle & Freunde' : 'Public @handle & Friends'}
+                    </div>
+                    <div className="text-xs text-zinc-500 truncate mt-0.5">
+                      {myProfile?.handle
+                        ? `@${myProfile.handle}`
+                        : isDe
+                        ? 'Handle festlegen, Freunde finden & Empfehlungen senden'
+                        : 'Set your handle, add friends & send recommendations'}
+                    </div>
                   </div>
                 </div>
-              </div>
+                <ChevronRight size={16} className="text-zinc-600 shrink-0" />
+              </button>
+            )}
 
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="text-[clamp(0.85rem,2vw,0.925rem)] text-zinc-400">
-                  {isDe ? 'Koppeln' : 'Pair'}
-                </span>
-                <ChevronRight size={16} className="text-zinc-600" />
-              </div>
-            </button>
+            {onMergeImportedLibrary && (
+              <button
+                type="button"
+                onClick={() => setIsUniversalImportOpen(true)}
+                className="w-full py-4 flex items-center justify-between gap-3 hover:opacity-80 active:opacity-60 transition-opacity text-left cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <Upload size={18} className="text-zinc-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-[clamp(0.925rem,2.2vw,1rem)] font-medium text-white truncate">
+                      {isDe
+                        ? 'Von Letterboxd, IMDb & Netflix importieren'
+                        : 'Import from Letterboxd, IMDb & Netflix'}
+                    </div>
+                    <div className="text-xs text-zinc-500 truncate mt-0.5">
+                      {isDe
+                        ? 'CSV- & JSON-Import direkt mit TMDB-Abgleich'
+                        : 'CSV & JSON migration with automatic TMDB matching'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <span className="text-xs text-zinc-500 font-mono">.csv/.json</span>
+                  <ChevronRight size={16} className="text-zinc-600" />
+                </div>
+              </button>
+            )}
           </div>
         </section>
 
@@ -1222,7 +1153,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
       {/* --- NATIVE iOS BOTTOM SHEETS --- */}
       {activeSheet && (
         <div
-          data-tv-scope="modal"
           className="fixed inset-0 z-[150] bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
           onClick={() => setActiveSheet(null)}
         >
@@ -1232,159 +1162,6 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
           >
             {/* Grabber Handle */}
             <div className="w-10 h-1 rounded-full bg-white/20 mx-auto mb-4 sm:hidden shrink-0" />
-
-            {/* Sheet: Smart TV 6-Digit Pairing & Hisense VIDAA OS Guide */}
-            {activeSheet === 'tvPairing' && (
-              <div className="overflow-y-auto no-scrollbar ios-touch-rail space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-2xl bg-white/10 flex items-center justify-center text-white">
-                      <Tv size={20} />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-white">
-                        {isDe ? 'Smart TV & VIDAA OS' : 'Smart TV & VIDAA OS'}
-                      </h3>
-                      <p className="text-xs text-zinc-400">
-                        {isDe
-                          ? 'Fernseher anmelden & als TV-App installieren'
-                          : 'Sign in your TV & install as a TV app'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setActiveSheet(null)}
-                    className="w-8 h-8 rounded-full bg-white/10 text-zinc-300 hover:text-white flex items-center justify-center"
-                  >
-                    <X size={16} />
-                  </button>
-                </div>
-
-                {/* 1. Approve TV via 6-digit pairing code */}
-                {currentUser ? (
-                  <form
-                    onSubmit={handleApproveTvByCode}
-                    className="p-4 rounded-2xl bg-black/45 border border-white/10 space-y-3"
-                  >
-                    <label className="block text-xs font-bold text-white">
-                      {isDe
-                        ? '6-stelligen Kopplungs-Code vom Fernseher eingeben:'
-                        : 'Enter 6-digit pairing code shown on your Smart TV:'}
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={7}
-                      value={tvCodeInput}
-                      onChange={(e) => {
-                        setTvCodeInput(e.target.value.replace(/[^0-9]/g, '').slice(0, 6));
-                        setTvApproveError(null);
-                      }}
-                      placeholder="000000"
-                      className="w-full text-center font-mono tabular-nums tracking-[0.32em] text-xl font-bold py-3 px-4 rounded-xl bg-black/60 border border-white/20 focus:border-white text-white outline-none select-text"
-                    />
-                    <button
-                      type="submit"
-                      disabled={tvApproveBusy || tvCodeInput.length !== 6}
-                      className="w-full py-3 rounded-xl bg-white text-black font-bold text-sm hover:bg-zinc-200 transition-colors disabled:opacity-45"
-                    >
-                      {tvApproveBusy
-                        ? isDe
-                          ? 'Verbinde Fernseher...'
-                          : 'Linking Smart TV...'
-                        : isDe
-                        ? 'Fernseher jetzt mit meinem Konto anmelden'
-                        : 'Sign In Smart TV Now'}
-                    </button>
-                    {tvApproveError && (
-                      <p className="text-xs font-semibold text-red-300 text-center">
-                        {tvApproveError}
-                      </p>
-                    )}
-                  </form>
-                ) : (
-                  <div className="p-4 rounded-2xl bg-black/40 border border-white/10 text-xs text-zinc-300">
-                    {isDe
-                      ? 'Bitte melde dich zuerst auf diesem Gerät an, um deinen Fernseher per 6-stelligem Code freizugeben.'
-                      : 'Please sign in on this device first to approve a Smart TV code.'}
-                  </div>
-                )}
-
-                {/* 2. Hisense 55U6KQ (VIDAA U6/U7) Direct 1-Click Installer & Setup Guide */}
-                <div className="p-4 rounded-2xl bg-black/35 border border-white/[0.08] space-y-3 text-xs text-zinc-300">
-                  <div className="font-bold text-white">
-                    {isDe
-                      ? 'Hisense 55U6KQ (VIDAA OS) — Direkt-Installer & TV-Steuerung:'
-                      : 'Hisense 55U6KQ (VIDAA OS) — Direct Installer & TV Control:'}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveSheet(null);
-                      window.dispatchEvent(new CustomEvent('mj:open-vidaa-guide'));
-                    }}
-                    className="w-full py-3 px-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-black font-black text-xs transition-colors cursor-pointer"
-                  >
-                    {isDe
-                      ? '1-Klick Hisense TV-Installer & 55U6KQ Anleitung öffnen'
-                      : 'Open 1-Click Hisense TV Installer & 55U6KQ Guide'}
-                  </button>
-
-                  <p className="text-zinc-400 leading-relaxed">
-                    {isDe
-                      ? 'Hinweis zum Hisense 55U6KQ: Auf neueren VIDAA U6/U7 Updates hat Hisense sowohl hisense://debug als auch den Store-Code ab Werk gesperrt (oder verlangt im Store das blinde Tippen der 7 Ziffern 2775379 auf der Fernbedienung, während die Lupe nur markiert, aber NICHT geöffnet ist).'
-                      : 'Note for Hisense 55U6KQ: Newer VIDAA U6/U7 firmware blocks hisense://debug and store codes (or requires blindly pressing the 7 digits 2775379 while hovering over the Search icon without pressing OK).'}
-                  </p>
-
-                  {/* Copyable Short /tv URL */}
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10">
-                      <code className="text-[11px] font-mono text-white truncate select-all">
-                        {typeof window !== 'undefined'
-                          ? `${window.location.origin}/tv`
-                          : '/tv'}
-                      </code>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const url =
-                            typeof window !== 'undefined'
-                              ? `${window.location.origin}/tv`
-                              : '/tv';
-                          navigator.clipboard?.writeText(url);
-                          onNotify(
-                            isDe ? 'TV-Start-URL kopiert' : 'TV launch URL copied',
-                            'success'
-                          );
-                        }}
-                        className="px-2.5 py-1 rounded-lg bg-white text-black font-bold text-[11px] flex items-center gap-1 shrink-0"
-                      >
-                        <Copy size={11} />
-                        <span>{isDe ? 'URL kopieren' : 'Copy URL'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-white/[0.08] space-y-1.5">
-                    <div className="font-bold text-white">
-                      {isDe
-                        ? 'TV-Zeiger & Fernbedienungs-Steuerung:'
-                        : 'TV Pointer & Remote Control Shortcuts:'}
-                    </div>
-                    <div className="grid grid-cols-2 gap-1.5 text-[11px] text-zinc-400">
-                      <div>• Oben links: „TV Menü“ (Klick / ▲)</div>
-                      <div>• Rechter Rand: Scroll- & Vollbild-Dock</div>
-                      <div>• Filmreihen: Sichtbare &lt; / &gt; Pfeile</div>
-                      <div>• Rote Taste / Menü: TV-Burgermenü</div>
-                      <div>• Grüne Taste: Suche öffnen</div>
-                      <div>• Gelb: Watchlist · Blau: Shuffle</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
 
             {/* Sheet: Two-Factor Authentication (2FA) */}
             {activeSheet === 'twoFactor' && (
@@ -1879,6 +1656,16 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {isUniversalImportOpen && onMergeImportedLibrary && (
+        <UniversalImportModal
+          tmdb={tmdb}
+          language={currentLanguage}
+          onClose={() => setIsUniversalImportOpen(false)}
+          onMerge={onMergeImportedLibrary}
+          onNotify={onNotify}
+        />
       )}
     </div>
   );

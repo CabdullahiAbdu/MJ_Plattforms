@@ -9,6 +9,12 @@ import {
   compactMediaItemForSync,
   isFirestoreQuotaError,
 } from '../services/firebase';
+import { parseUniversalImportFile } from '../services/universalImporter';
+import {
+  makeFriendshipId,
+  sanitizeHandle,
+  isValidHandleFormat,
+} from '../services/socialService';
 import {
   detectHardwareTier,
   detectTvUserAgent,
@@ -549,6 +555,67 @@ async function main() {
 
     assert.ok(elapsedMs < 350, `Expected <350ms for 12,000 operations, took ${elapsedMs.toFixed(2)}ms`);
     assert.ok(heapDeltaMb < 25, `Expected stable heap growth <25MB, got ${heapDeltaMb.toFixed(2)}MB`);
+  });
+
+  // ---------------------------------------------------------------------------
+  // CYCLE 6: SOCIAL INFRASTRUCTURE, UNIVERSAL IMPORTER & POSTER PROXY SSRF LOCK
+  // ---------------------------------------------------------------------------
+  await runTest('Cycle 6: Social & Growth Features', 'Universal Migration Importer parses Letterboxd CSV, IMDb CSV, Netflix CSV & MovieJournal JSON cleanly', () => {
+    const lbCsv = [
+      'Date,Name,Year,Letterboxd URI',
+      '2024-03-01,"Dune: Part Two",2024,https://boxd.it/xyz',
+      '2024-03-02,Oppenheimer,2023,https://boxd.it/abc',
+    ].join('\n');
+    const lbRes = parseUniversalImportFile(lbCsv, 'watched.csv');
+    assert.equal(lbRes.format, 'letterboxd');
+    assert.equal(lbRes.entries.length, 2);
+    assert.equal(lbRes.entries[0].title, 'Dune: Part Two');
+    assert.equal(lbRes.entries[0].year, 2024);
+    assert.equal(lbRes.entries[0].targetBucket, 'watched');
+
+    const lbWlRes = parseUniversalImportFile(lbCsv, 'watchlist.csv');
+    assert.equal(lbWlRes.entries[0].targetBucket, 'watchlist');
+
+    const netflixCsv = [
+      'Title,Date',
+      '"Dark: Staffel 1: Geheimnisse",01.02.2024',
+      '"Dark: Staffel 1: Lügen",02.02.2024',
+      '"All Quiet on the Western Front",05.02.2024',
+    ].join('\n');
+    const nfRes = parseUniversalImportFile(netflixCsv, 'NetflixViewingHistory.csv');
+    assert.equal(nfRes.format, 'netflix');
+    assert.equal(nfRes.entries.length, 2, 'Duplicate series episodes must deduplicate into 1 series');
+    assert.equal(nfRes.entries[0].title, 'Dark');
+    assert.equal(nfRes.entries[0].mediaType, 'tv');
+    assert.equal(nfRes.entries[1].mediaType, 'movie');
+
+    const imdbCsv = [
+      'Const,Your Rating,Date Rated,Title,URL,Title Type,IMDb Rating,Runtime (mins),Year',
+      'tt13443470,9,2024-01-01,Severance,https://imdb.com,tvSeries,8.7,55,2022',
+      'tt15239678,10,2024-03-01,"Dune: Part Two",https://imdb.com,movie,8.6,166,2024',
+    ].join('\n');
+    const imdbRes = parseUniversalImportFile(imdbCsv, 'ratings.csv');
+    assert.equal(imdbRes.format, 'imdb');
+    assert.equal(imdbRes.entries[0].mediaType, 'tv');
+    assert.equal(imdbRes.entries[1].mediaType, 'movie');
+  });
+
+  await runTest('Cycle 6: Social & Growth Features', 'Firestore Social Helpers enforce deterministic pair IDs & strict handle hygiene', () => {
+    assert.equal(makeFriendshipId('uid_b', 'uid_a'), 'uid_a_uid_b');
+    assert.equal(makeFriendshipId('uid_a', 'uid_b'), 'uid_a_uid_b');
+    assert.equal(sanitizeHandle('  @Max_Cinema!  '), 'Max_Cinema');
+    assert.equal(isValidHandleFormat('max_cinema'), true);
+    assert.equal(isValidHandleFormat('ab'), false);
+    assert.equal(isValidHandleFormat('has space'), false);
+  });
+
+  await runTest('Cycle 6: Social & Growth Features', 'Live HTTP: /api/poster-proxy enforces SSRF allowlist and rejects arbitrary URLs with 400', async () => {
+    const badPath1 = await fetch('http://127.0.0.1:3000/api/poster-proxy?path=https://evil.example.com/x.jpg');
+    assert.equal(badPath1.status, 400);
+    const badPath2 = await fetch('http://127.0.0.1:3000/api/poster-proxy?path=/../../etc/passwd');
+    assert.equal(badPath2.status, 400);
+    const missingPath = await fetch('http://127.0.0.1:3000/api/poster-proxy');
+    assert.equal(missingPath.status, 400);
   });
 
   // ---------------------------------------------------------------------------

@@ -212,6 +212,7 @@ export enum AppView {
   HOME = 'HOME',
   WATCHLIST = 'WATCHLIST',
   SEARCH = 'SEARCH',
+  FRIENDS = 'FRIENDS',
   DETAILS = 'DETAILS',
   PERSON = 'PERSON',
   COLLECTION = 'COLLECTION',
@@ -219,6 +220,96 @@ export enum AppView {
   SETTINGS = 'SETTINGS',
   CALENDAR = 'CALENDAR',
   PROVIDER = 'PROVIDER',
+}
+
+export interface PublicProfile {
+  uid: string;
+  handle: string;
+  handleLower: string;
+  displayName: string;
+  photoURL: string;
+  favoriteGenres: number[];
+  updatedAtMs: number;
+}
+
+export interface FriendRequest {
+  id: string;
+  fromUid: string;
+  fromHandle: string;
+  fromName: string;
+  toUid: string;
+  toHandle: string;
+  status: 'pending' | 'accepted' | 'declined';
+  createdAtMs: number;
+  updatedAtMs: number;
+}
+
+export interface Friendship {
+  id: string;
+  users: string[];
+  userHandles: Record<string, string>;
+  userNames: Record<string, string>;
+  createdAtMs: number;
+}
+
+export interface MediaRecommendation {
+  id: string;
+  fromUid: string;
+  fromHandle: string;
+  fromName: string;
+  toUid: string;
+  mediaId: number;
+  mediaType: 'movie' | 'tv';
+  title: string;
+  posterPath: string;
+  voteAverage: number;
+  note: string;
+  status: 'unread' | 'saved' | 'dismissed';
+  createdAtMs: number;
+}
+
+export interface FriendActivity {
+  id: string;
+  uid: string;
+  handle: string;
+  displayName: string;
+  actionType: 'watched_movie' | 'completed_season' | 'added_watchlist' | 'rated';
+  mediaId: number;
+  mediaType: 'movie' | 'tv';
+  title: string;
+  posterPath: string;
+  rating: number;
+  createdAtMs: number;
+}
+
+export interface MatchDeckItem {
+  id: number;
+  mediaType: 'movie' | 'tv';
+  title: string;
+  posterPath: string;
+  backdropPath: string;
+  voteAverage: number;
+  releaseDate: string;
+  overview: string;
+  providerNames: string[];
+}
+
+export interface MatchSession {
+  sessionCode: string;
+  hostUid: string;
+  hostName: string;
+  region: string;
+  mood: string;
+  providerIds: number[];
+  deckItems: MatchDeckItem[];
+  participants: Record<string, { name: string; handle: string; joinedAtMs: number }>;
+  participantIds: string[];
+  votes: Record<string, Record<string, 'yes' | 'no'>>;
+  matchedMediaKeys: string[];
+  status: 'active' | 'closed';
+  expiresAtMs: number;
+  createdAtMs: number;
+  updatedAtMs: number;
 }
 
 export interface Genre {

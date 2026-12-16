@@ -135,70 +135,52 @@ export const SmartRow: React.FC<SmartRowProps> = ({
   if (!tmdb) return null;
   if (!initialLoading && items.length === 0) return null;
 
+  const isDe = tmdb.getLanguage().toLowerCase().startsWith('de');
+
   return (
     <div ref={containerRef} className="group/row relative z-10 mb-6 sm:mb-8">
       <div className="flex items-center justify-between pr-[var(--fluid-page-px)] mb-3">
-        <div
-          className={`flex items-center gap-2 ${
-            handleSeeAll ? 'cursor-pointer group/title' : ''
-          }`}
-          onClick={handleSeeAll}
-        >
-          <h3 className="text-[length:var(--fluid-h2)] font-bold text-zinc-100 flex items-center gap-2">
-            <span>{title}</span>
-            {handleSeeAll && (
+        {handleSeeAll ? (
+          <button
+            type="button"
+            onClick={handleSeeAll}
+            className="focusable-rounded flex items-center gap-1.5 cursor-pointer group/title text-left rounded-lg"
+          >
+            <h3 className="text-[length:var(--fluid-h2)] font-bold text-zinc-100 flex items-center gap-1.5">
+              <span>{title}</span>
               <ChevronRight
-                className="opacity-70 group-hover/title:opacity-100 transition-opacity text-zinc-400"
+                className="text-zinc-500 group-hover/title:text-white transition-colors"
                 size={18}
               />
-            )}
-          </h3>
-        </div>
+            </h3>
+          </button>
+        ) : (
+          <h3 className="text-[length:var(--fluid-h2)] font-bold text-zinc-100">{title}</h3>
+        )}
 
-        <div className="flex items-center gap-2">
-          {handleSeeAll && (
-            <button
-              type="button"
-              tabIndex={-1}
-              data-tv-ignore="true"
-              onClick={(e) => {
-                e.stopPropagation();
-                handleSeeAll();
-              }}
-              className="px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/15 text-xs font-semibold text-zinc-300 hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              See All
-            </button>
-          )}
-          <div className="hidden sm:flex items-center gap-1.5">
-            <button
-              type="button"
-              tabIndex={-1}
-              data-tv-ignore="true"
-              onClick={() => scroll('left')}
-              aria-label="Scroll left"
-              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white hover:text-black text-white border border-white/[0.1] transition-all active:scale-95 cursor-pointer"
-            >
-              <ChevronLeft size={17} />
-            </button>
-            <button
-              type="button"
-              tabIndex={-1}
-              data-tv-ignore="true"
-              onClick={() => scroll('right')}
-              aria-label="Scroll right"
-              className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white hover:text-black text-white border border-white/[0.1] transition-all active:scale-95 cursor-pointer"
-            >
-              <ChevronRight size={17} />
-            </button>
-          </div>
+        <div className="hidden sm:flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => scroll('left')}
+            aria-label={isDe ? 'Nach links scrollen' : 'Scroll left'}
+            className="focusable-rounded w-10 h-10 flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white hover:text-black text-white border border-white/[0.1] transition-colors active:scale-95 cursor-pointer"
+          >
+            <ChevronLeft size={17} />
+          </button>
+          <button
+            type="button"
+            onClick={() => scroll('right')}
+            aria-label={isDe ? 'Nach rechts scrollen' : 'Scroll right'}
+            className="focusable-rounded w-10 h-10 flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white hover:text-black text-white border border-white/[0.1] transition-colors active:scale-95 cursor-pointer"
+          >
+            <ChevronRight size={17} />
+          </button>
         </div>
       </div>
 
       <div className="relative group/list">
         <div
           ref={rowRef}
-          data-tv-row="true"
           onScroll={handleScroll}
           className="flex gap-[clamp(0.65rem,1.8vw,1rem)] overflow-x-auto overflow-y-hidden pb-3 pt-1 pr-6 no-scrollbar ios-touch-rail"
         >

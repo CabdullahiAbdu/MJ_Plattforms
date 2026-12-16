@@ -8,8 +8,6 @@ import {
   EyeOff,
   Lock,
   LogOut,
-  Tv,
-  RefreshCw,
 } from '../components/Icons';
 import { BrandLogo, LogoMorphPhase } from '../components/BrandLogo';
 import { CinemaProjectorStage } from '../components/CinemaProjectorStage';
@@ -17,10 +15,6 @@ import {
   auth,
   getTwoFactorStatus,
   verifyTwoFactorChallenge,
-  createTvPairingSession,
-  pollTvPairingSession,
-  applyApprovedTvSessionAndHydrate,
-  TvPairingSessionResponse,
 } from '../services/firebase';
 
 interface AuthViewProps {
@@ -28,7 +22,6 @@ interface AuthViewProps {
   language: string;
   region: string;
   isModal?: boolean;
-  isTvMode?: boolean;
   /** When true, plays the Camera -> 'M' -> 'ovieJournal' intro first and then glides upward into the login screen */
   startWithIntro?: boolean;
   /** When true, user is already authenticated with Firebase but needs to complete their 2FA challenge */
@@ -51,7 +44,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
   tmdb,
   language,
   isModal = false,
-  isTvMode = false,
   startWithIntro = false,
   forceTwoFactorChallenge = false,
   currentUserName = null,
@@ -85,16 +77,10 @@ export const AuthView: React.FC<AuthViewProps> = ({
   const [showPassword, setShowPassword] = useState(false);
 
   const [busyProvider, setBusyProvider] = useState<
-    'google' | 'apple' | 'email' | '2fa' | 'tv' | null
+    'google' | 'apple' | 'email' | '2fa' | null
   >(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
-
-  // Smart TV QR-Code & 6-Digit Pairing State
-  const [isTvPairingStep, setIsTvPairingStep] = useState<boolean>(false);
-  const [tvSession, setTvSession] = useState<TvPairingSessionResponse | null>(null);
-  const [tvSessionLoading, setTvSessionLoading] = useState<boolean>(false);
-  const [tvSecondsLeft, setTvSecondsLeft] = useState<number>(300);
 
   // Two-Factor Authentication (2FA) Challenge State
   const [isTwoFactorStep, setIsTwoFactorStep] = useState<boolean>(forceTwoFactorChallenge);
@@ -104,84 +90,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
     isDe ? 'Erfolgreich angemeldet' : 'Signed in successfully'
   );
   const twoFactorInputRef = useRef<HTMLInputElement>(null);
-
-  const startNewTvPairingSession = useCallback(async () => {
-    setErrorMessage(null);
-    setTvSessionLoading(true);
-    try {
-      const session = await createTvPairingSession();
-      setTvSession(session);
-      setTvSecondsLeft(
-        Math.max(10, Math.ceil((session.expiresAt - Date.now()) / 1000))
-      );
-    } catch (err: any) {
-      setErrorMessage(
-        err?.message ||
-          (isDe
-            ? 'TV-Code konnte nicht erstellt werden.'
-            : 'Could not generate TV pairing code.')
-      );
-    } finally {
-      setTvSessionLoading(false);
-    }
-  }, [isDe]);
-
-  // Auto-open QR Pairing when running in Smart TV / VIDAA mode (unless in 2FA challenge)
-  useEffect(() => {
-    if (isTvMode && !forceTwoFactorChallenge && !isTwoFactorStep) {
-      setIsTvPairingStep(true);
-    }
-  }, [isTvMode, forceTwoFactorChallenge, isTwoFactorStep]);
-
-  useEffect(() => {
-    if (isTvPairingStep && !tvSession && !tvSessionLoading) {
-      startNewTvPairingSession();
-    }
-  }, [isTvPairingStep, tvSession, tvSessionLoading, startNewTvPairingSession]);
-
-  // Poll TV Pairing session every 2 seconds while QR screen is open
-  useEffect(() => {
-    if (!isTvPairingStep || !tvSession) return;
-    let active = true;
-
-    const countdownInterval = window.setInterval(() => {
-      const rem = Math.max(0, Math.ceil((tvSession.expiresAt - Date.now()) / 1000));
-      setTvSecondsLeft(rem);
-      if (rem <= 0 && active) {
-        startNewTvPairingSession();
-      }
-    }, 1000);
-
-    const pollInterval = window.setInterval(async () => {
-      if (!active) return;
-      const pollRes = await pollTvPairingSession(
-        tvSession.sessionId,
-        tvSession.pollSecret
-      );
-      if (!active) return;
-      if (pollRes.status === 'expired') {
-        startNewTvPairingSession();
-        return;
-      }
-      if (pollRes.status === 'approved') {
-        setBusyProvider('tv');
-        const ok = await applyApprovedTvSessionAndHydrate(pollRes);
-        if (ok && active) {
-          onSuccess(
-            isDe
-              ? `Smart TV verbunden (${pollRes.displayName || pollRes.email || 'Konto'})`
-              : `Smart TV linked (${pollRes.displayName || pollRes.email || 'Account'})`
-          );
-        }
-      }
-    }, 1800);
-
-    return () => {
-      active = false;
-      window.clearInterval(countdownInterval);
-      window.clearInterval(pollInterval);
-    };
-  }, [isTvPairingStep, tvSession, startNewTvPairingSession, onSuccess, isDe]);
 
   useEffect(() => {
     if (forceTwoFactorChallenge) {
@@ -213,13 +121,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
     setLogoPhase('camera-spin');
     setIsLoginVisible(false);
 
-    const t1 = window.setTimeout(() => setLogoPhase('morph-to-m'), 600);
-    const t2 = window.setTimeout(() => setLogoPhase('writing'), 1120);
-    const t3 = window.setTimeout(() => setLogoPhase('complete'), 2480);
+    const t1 = window.setTimeout(() => setLogoPhase('morph-to-m'), 220);
+    const t2 = window.setTimeout(() => setLogoPhase('writing'), 440);
+    const t3 = window.setTimeout(() => setLogoPhase('complete'), 1020);
     const t4 = window.setTimeout(() => {
       setIsLoginVisible(true);
       onIntroCompletedRef.current?.();
-    }, 2620);
+    }, 1120);
 
     timersRef.current = [t1, t2, t3, t4];
 
@@ -227,13 +135,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
       clearIntroTimers();
     };
   }, [playIntroOnMount]);
-
-  const handleSkipIntro = () => {
-    clearIntroTimers();
-    setLogoPhase('complete');
-    setIsLoginVisible(true);
-    onIntroCompleted?.();
-  };
 
   const mapFirebaseError = (err: unknown): string => {
     const code = String(
@@ -284,12 +185,12 @@ export const AuthView: React.FC<AuthViewProps> = ({
     }
     if (code.includes('auth/unauthorized-domain')) {
       return isDe
-        ? 'Domain in Firebase noch nicht für Popups freigegeben. Bitte nutze den 6-stelligen Code oder E-Mail-Login.'
-        : 'This domain is not authorized for OAuth popups yet. Please use the 6-digit code or Email login.';
+        ? 'Domain in Firebase noch nicht für Popups freigegeben. Bitte melde dich per E-Mail an.'
+        : 'This domain is not authorized for OAuth popups yet. Please sign in with Email.';
     }
     return isDe
-      ? 'Anmeldung fehlgeschlagen. Bitte überprüfe deine Eingaben oder nutze den 6-stelligen Geräte-Code.'
-      : 'Authentication failed. Please try again.';
+      ? 'Anmeldung fehlgeschlagen. Bitte überprüfe deine Eingaben und versuche es erneut.'
+      : 'Authentication failed. Please check your details and try again.';
   };
 
   /**
@@ -424,46 +325,34 @@ export const AuthView: React.FC<AuthViewProps> = ({
   };
 
   return (
-    <div
-      data-tv-scope="modal"
-      className="fixed inset-0 z-[230] bg-zinc-950 text-white font-sans overflow-y-auto no-scrollbar flex flex-col items-center justify-center px-[var(--fluid-page-px)] py-6 select-none"
-    >
+    <div className="fixed inset-0 z-[230] bg-black text-white font-sans overflow-y-auto no-scrollbar flex flex-col items-center justify-center px-[var(--fluid-page-px)] py-6 select-none">
       {/* Ambient Movie Backdrop */}
       <CinemaProjectorStage tmdb={tmdb} />
 
-      {/* Top-Right Skip / Close Action */}
-      <div
-        style={{
-          top: 'max(1.25rem, calc(env(safe-area-inset-top) + 0.75rem))',
-          right: 'var(--fluid-page-px)',
-        }}
-        className="fixed z-30 flex items-center gap-3"
-      >
-        {!isLoginVisible ? (
-          <button
-            type="button"
-            tabIndex={0}
-            onClick={handleSkipIntro}
-            className="focusable-rounded px-3.5 py-1.5 rounded-full text-[clamp(0.625rem,1.8vw,0.72rem)] font-bold uppercase tracking-[0.18em] text-white/65 hover:text-white bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 backdrop-blur-md transition-all"
-          >
-            {isDe ? 'Überspringen' : 'Skip'}
-          </button>
-        ) : isModal && onCloseModal && currentUserName && !isTwoFactorStep ? (
+      {/* Top-Right Close Action (only when opened as account modal) */}
+      {isLoginVisible && isModal && onCloseModal && currentUserName && !isTwoFactorStep && (
+        <div
+          style={{
+            top: 'max(1rem, calc(env(safe-area-inset-top) + 0.5rem))',
+            right: 'var(--fluid-page-px)',
+          }}
+          className="fixed z-30"
+        >
           <button
             type="button"
             tabIndex={0}
             onClick={onCloseModal}
-            className="focusable-rounded p-2.5 rounded-full text-white/65 hover:text-white bg-white/[0.07] hover:bg-white/[0.14] border border-white/10 backdrop-blur-md transition-all"
-            aria-label="Close"
+            className="focusable-rounded w-11 h-11 flex items-center justify-center rounded-full text-white/75 hover:text-white bg-white/[0.08] hover:bg-white/[0.15] border border-white/10 backdrop-blur-md transition-colors cursor-pointer"
+            aria-label={isDe ? 'Schließen' : 'Close'}
           >
             <X size={18} />
           </button>
-        ) : null}
-      </div>
+        </div>
+      )}
 
-      {/* Central Stage — Decoupled Logo + Login / 2FA / Smart TV QR Controls */}
+      {/* Central Stage — Decoupled Logo + Login / 2FA Controls */}
       <div
-        style={{ width: isTvPairingStep ? 'min(92vw, 460px)' : 'min(90vw, 384px)' }}
+        style={{ width: 'min(90vw, 384px)' }}
         className="relative z-10 flex flex-col items-center justify-center my-auto"
       >
         {/* 1. Monochrome Camera -> 'M' -> 'ovieJournal' Logo */}
@@ -489,17 +378,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
               ? isDe
                 ? 'Zwei-Faktor-Schutz aktiv. Bitte bestätige deine Identität.'
                 : 'Two-Factor Protection active. Please verify your identity.'
-              : isTvPairingStep
-              ? isDe
-                ? 'Smart TV & VIDAA Schnell-Login per Smartphone.'
-                : 'Smart TV & VIDAA Quick Sign-In via Smartphone.'
               : isDe
               ? 'Melde dich an, um deine persönliche Mediathek zu öffnen.'
               : 'Sign in to access your personal cinema library.'}
           </p>
         </div>
 
-        {/* 2. Login OR 2FA Challenge OR Smart TV QR Pairing Controls */}
+        {/* 2. Login OR 2FA Challenge Controls */}
         <div
           style={{ marginTop: 'clamp(1.25rem, 3.5dvh, 2rem)' }}
           className={`w-full transition-[opacity,transform] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-[opacity,transform] ${
@@ -550,43 +435,15 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     setErrorMessage(null);
                   }}
                   placeholder={useBackupCodeMode ? 'XXXX-XXXX' : '000000'}
-                  className="w-full text-center font-mono tabular-nums tracking-[0.32em] text-xl font-bold py-3.5 px-4 rounded-2xl bg-black/50 border border-white/20 focus:border-white text-white placeholder-white/25 outline-none transition-colors select-text"
+                  className="w-full text-center font-mono tabular-nums tracking-[0.32em] text-xl font-bold py-3.5 px-4 rounded-2xl bg-black/60 border border-white/15 focus:border-white text-white placeholder-white/25 outline-none transition-colors select-text"
                 />
               </div>
-
-              {/* D-Pad On-Screen Numeric Pad for Smart TV Remotes */}
-              {!useBackupCodeMode && (
-                <div className="grid grid-cols-6 gap-1.5 pt-1">
-                  {['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'].map((digit) => (
-                    <button
-                      key={digit}
-                      type="button"
-                      tabIndex={0}
-                      onClick={() => {
-                        setTwoFactorCode((prev) => (prev + digit).slice(0, 6));
-                        setErrorMessage(null);
-                      }}
-                      className="focusable-rounded py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.18] border border-white/10 text-sm font-mono font-bold text-white transition-all"
-                    >
-                      {digit}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    tabIndex={0}
-                    onClick={() => setTwoFactorCode((prev) => prev.slice(0, -1))}
-                    className="focusable-rounded col-span-2 py-2 rounded-xl bg-white/[0.08] hover:bg-white/[0.18] border border-white/10 text-xs font-bold text-zinc-300 transition-all"
-                  >
-                    ⌫ {isDe ? 'Löschen' : 'Del'}
-                  </button>
-                </div>
-              )}
 
               <button
                 type="submit"
                 tabIndex={0}
                 disabled={busyProvider === '2fa' || twoFactorCode.trim().length < 6}
-                className="focusable-rounded w-full py-3.5 px-5 rounded-full bg-white text-black hover:bg-zinc-100 font-bold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-45"
+                className="focusable-rounded w-full min-h-[48px] py-3 px-5 rounded-full bg-white text-black hover:bg-zinc-200 font-semibold text-sm flex items-center justify-center gap-2 transition-colors active:scale-[0.98] disabled:opacity-45 cursor-pointer"
               >
                 <Lock size={15} />
                 <span>
@@ -631,105 +488,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
                 </button>
               </div>
             </form>
-          ) : isTvPairingStep ? (
-            /* --- SMART TV & HISENSE VIDAA QR-CODE + 6-DIGIT PAIRING STAGE --- */
-            <div className="rounded-3xl bg-white/[0.06] border border-white/15 backdrop-blur-2xl p-5 space-y-4 shadow-2xl animate-fade-in">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-2xl bg-white/10 border border-white/15 flex items-center justify-center text-white shrink-0">
-                    <Tv size={18} />
-                  </div>
-                  <div>
-                    <div className="text-sm font-bold text-white">
-                      {isDe ? 'Smart TV & VIDAA Kopplung' : 'Smart TV & VIDAA Pairing'}
-                    </div>
-                    <div className="text-[11px] text-zinc-400">
-                      {isDe
-                        ? 'Kein Tippen auf der Fernbedienung nötig'
-                        : 'No typing on your TV remote required'}
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  tabIndex={0}
-                  onClick={startNewTvPairingSession}
-                  disabled={tvSessionLoading}
-                  className="focusable-rounded p-2 rounded-full bg-white/10 hover:bg-white/20 text-zinc-300 hover:text-white transition-all"
-                  title={isDe ? 'Neuen Code erzeugen' : 'Refresh code'}
-                >
-                  <RefreshCw size={15} className={tvSessionLoading ? 'animate-spin' : ''} />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center bg-black/45 border border-white/10 rounded-2xl p-4">
-                {/* Left: Crisp QR Code for iPhone Camera Scan */}
-                <div className="flex flex-col items-center justify-center">
-                  {tvSession?.qrCodeSvg ? (
-                    <div
-                      className="w-36 h-36 p-2 rounded-2xl bg-zinc-900 border border-white/20 shadow-inner flex items-center justify-center [&>svg]:w-full [&>svg]:h-full"
-                      dangerouslySetInnerHTML={{ __html: tvSession.qrCodeSvg }}
-                    />
-                  ) : (
-                    <div className="w-36 h-36 rounded-2xl bg-zinc-900 border border-white/10 flex items-center justify-center text-xs text-zinc-500 animate-pulse">
-                      {isDe ? 'Lade QR-Code...' : 'Loading QR...'}
-                    </div>
-                  )}
-                  <span className="mt-2 text-[11px] text-zinc-400 font-medium text-center">
-                    {isDe ? '1. Mit iPhone-Kamera scannen' : '1. Scan with iPhone camera'}
-                  </span>
-                </div>
-
-                {/* Right: 6-Digit TV Pairing Code */}
-                <div className="flex flex-col items-center sm:items-start text-center sm:text-left space-y-2.5">
-                  <div>
-                    <div className="text-[11px] uppercase tracking-wider font-bold text-zinc-400">
-                      {isDe ? 'Oder 6-stelliger TV-Code:' : 'Or 6-Digit TV Code:'}
-                    </div>
-                    <div className="mt-1 font-mono text-2xl sm:text-3xl font-black tracking-[0.22em] text-white tabular-nums bg-white/[0.07] border border-white/15 px-3.5 py-2 rounded-xl">
-                      {tvSession?.pairingCode
-                        ? `${tvSession.pairingCode.slice(0, 3)}-${tvSession.pairingCode.slice(3)}`
-                        : '•••-•••'}
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] text-zinc-300 leading-relaxed">
-                    {isDe
-                      ? 'Öffne auf deinem iPhone Einstellungen → Smart TV & VIDAA OS und gib diesen Code ein.'
-                      : 'Open Settings → Smart TV & VIDAA OS on your iPhone and enter this code.'}
-                  </p>
-
-                  <div className="text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                    <span>
-                      {busyProvider === 'tv'
-                        ? isDe
-                          ? 'Verbinde Konto...'
-                          : 'Linking account...'
-                        : isDe
-                        ? `Warte auf Bestätigung (${Math.floor(tvSecondsLeft / 60)}:${String(
-                            tvSecondsLeft % 60
-                          ).padStart(2, '0')})`
-                        : `Waiting for approval (${Math.floor(tvSecondsLeft / 60)}:${String(
-                            tvSecondsLeft % 60
-                          ).padStart(2, '0')})`}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                tabIndex={0}
-                onClick={() => setIsTvPairingStep(false)}
-                className="focusable-rounded w-full py-3 px-4 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-bold text-white transition-all"
-              >
-                {isDe
-                  ? 'Stattdessen direkt per Fernbedienung / E-Mail anmelden'
-                  : 'Sign in directly with Remote / Email instead'}
-              </button>
-            </div>
           ) : (
             /* --- STANDARD MULTI-PROVIDER LOGIN CONTROLS --- */
             <>
@@ -739,11 +497,7 @@ export const AuthView: React.FC<AuthViewProps> = ({
                     type="button"
                     tabIndex={isLoginVisible ? 0 : -1}
                     onClick={onCloseModal}
-                    style={{
-                      paddingBlock: 'clamp(0.75rem, 2.2dvh, 1rem)',
-                      fontSize: 'clamp(0.75rem, 2.2vw, 0.875rem)',
-                    }}
-                    className="focusable-rounded w-full flex items-center justify-center gap-2.5 px-5 rounded-full bg-white text-black hover:bg-zinc-100 font-bold tracking-wide transition-all duration-200 shadow-[0_0_40px_-8px_rgba(255,255,255,0.6)] active:scale-[0.98]"
+                    className="focusable-rounded w-full min-h-[48px] flex items-center justify-center gap-2.5 px-5 py-3 rounded-full bg-white text-black hover:bg-zinc-200 font-semibold text-sm tracking-tight transition-colors active:scale-[0.98] cursor-pointer"
                   >
                     <span className="truncate">
                       {isDe
@@ -754,17 +508,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   </button>
                 )}
 
-                {/* Google — Pure White Button */}
+                {/* Google — Pure White Apple-Style Button */}
                 <button
                   type="button"
                   tabIndex={isLoginVisible ? 0 : -1}
                   disabled={Boolean(busyProvider)}
                   onClick={() => handleOAuth('google')}
-                  style={{
-                    paddingBlock: 'clamp(0.75rem, 2.2dvh, 1rem)',
-                    fontSize: 'clamp(0.75rem, 2.2vw, 0.875rem)',
-                  }}
-                  className="focusable-rounded w-full flex items-center justify-center gap-3 px-5 rounded-full bg-white text-black hover:bg-zinc-100 font-bold tracking-wide transition-all duration-200 shadow-[0_0_36px_-10px_rgba(255,255,255,0.45)] active:scale-[0.98] disabled:opacity-50"
+                  className="focusable-rounded w-full min-h-[48px] flex items-center justify-center gap-3 px-5 py-3 rounded-full bg-white text-black hover:bg-zinc-200 font-semibold text-sm tracking-tight transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer"
                 >
                   <svg className="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24">
                     <path
@@ -795,17 +545,13 @@ export const AuthView: React.FC<AuthViewProps> = ({
                   </span>
                 </button>
 
-                {/* Apple — Translucent Button */}
+                {/* Apple — Translucent Obsidian Button */}
                 <button
                   type="button"
                   tabIndex={isLoginVisible ? 0 : -1}
                   disabled={Boolean(busyProvider)}
                   onClick={() => handleOAuth('apple')}
-                  style={{
-                    paddingBlock: 'clamp(0.75rem, 2.2dvh, 1rem)',
-                    fontSize: 'clamp(0.75rem, 2.2vw, 0.875rem)',
-                  }}
-                  className="focusable-rounded w-full flex items-center justify-center gap-3 px-5 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-white font-bold tracking-wide border border-white/15 backdrop-blur-md transition-all duration-200 active:scale-[0.98] disabled:opacity-50"
+                  className="focusable-rounded w-full min-h-[48px] flex items-center justify-center gap-3 px-5 py-3 rounded-full bg-white/[0.08] hover:bg-white/[0.14] text-white font-semibold text-sm tracking-tight border border-white/12 backdrop-blur-md transition-colors active:scale-[0.98] disabled:opacity-50 cursor-pointer"
                 >
                   <svg className="w-4 h-4 fill-current flex-shrink-0" viewBox="0 0 24 24">
                     <path d="M17.05 20.28c-.98.95-2.05.8-3.08.35-1.09-.46-2.09-.48-3.24 0-1.44.62-2.2.44-3.06-.35C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09l.01-.01zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
@@ -818,29 +564,6 @@ export const AuthView: React.FC<AuthViewProps> = ({
                       : isDe
                       ? 'Mit Apple fortfahren'
                       : 'Continue with Apple'}
-                  </span>
-                </button>
-
-                {/* Cross-Device 6-Digit Code / QR Login Button (works for Smart TV & iPhone) */}
-                <button
-                  type="button"
-                  tabIndex={isLoginVisible ? 0 : -1}
-                  disabled={Boolean(busyProvider)}
-                  onClick={() => {
-                    setErrorMessage(null);
-                    setIsTvPairingStep(true);
-                  }}
-                  style={{
-                    paddingBlock: 'clamp(0.68rem, 2dvh, 0.9rem)',
-                    fontSize: 'clamp(0.72rem, 2.1vw, 0.84rem)',
-                  }}
-                  className="focusable-rounded w-full flex items-center justify-center gap-2.5 px-5 rounded-full bg-white/[0.05] hover:bg-white/[0.12] text-zinc-200 hover:text-white font-semibold border border-white/10 backdrop-blur-md transition-all duration-200 active:scale-[0.98]"
-                >
-                  <Tv size={15} className="flex-shrink-0 text-white/80" />
-                  <span className="truncate">
-                    {isDe
-                      ? 'Per 6-stelligem Code / QR koppeln (iPhone & TV)'
-                      : 'Sign in with 6-Digit Code / QR (iPhone & TV)'}
                   </span>
                 </button>
               </div>

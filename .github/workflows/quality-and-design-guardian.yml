@@ -1,0 +1,107 @@
+name: MovieJournal Quality & Design Guardian
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  verify-build-and-design:
+    name: Typecheck, Build, Tests & Design Guardian
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Strict TypeScript check
+        run: npm run lint
+
+      - name: Production Vite build
+        run: npm run build
+
+      - name: Run Quality & Design Guardian
+        run: npx tsx scripts/qualityGuardian.ts
+
+      - name: Run Production Readiness Test Suite
+        env:
+          MOVIEJOURNAL_TEST_MODE: '1'
+        run: npx tsx tests/productionReadiness.test.ts
+
+  gemini-pr-architect-review:
+    name: Google Cloud / Gemini PR Code & UI Review
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request' && secrets.GEMINI_API_KEY != ''
+    needs: verify-build-and-design
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Collect PR diff
+        id: diff
+        run: |
+          git diff origin/${{ github.base_ref }}...HEAD -- '*.ts' '*.tsx' '*.css' 'firestore.rules' > pr.diff
+          head -c 35000 pr.diff > pr_trimmed.diff
+
+      - name: Run Gemini 2.5 Pro Design & Architecture Review
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          node -e '
+            const fs = require("fs");
+            const diff = fs.readFileSync("pr_trimmed.diff", "utf8");
+            if (!diff.trim()) process.exit(0);
+            const prompt = [
+              "Du bist der MovieJournal Design- & Architektur-Guardian.",
+              "Prüfe diesen Pull-Request-Diff streng auf:",
+              "1. Obsidian Editorial Design-System (#000000 Canvas, #0E0E11 Surface, border-white/10, kein AI-Slop, keine Purple-Gradients).",
+              "2. Mobile & Desktop Responsiveness, 60fps Performance & Layout-Stabilität.",
+              "3. Firestore Security Rules & Zero-Trust Backend-Sicherheit.",
+              "Antworte kurz, präzise und konstruktiv in maximal 6 Bulletpoints auf Deutsch.",
+              "",
+              "DIFF:",
+              diff
+            ].join("\n");
+
+            fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:generateContent?key=" + process.env.GEMINI_API_KEY, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+            })
+              .then((r) => r.json())
+              .then((data) => {
+                const review = data?.candidates?.[0]?.content?.parts?.[0]?.text || "Keine Auffälligkeiten gefunden.";
+                return fetch(`https://api.github.com/repos/${process.env.REPO}/issues/${process.env.PR_NUMBER}/comments`, {
+                  method: "POST",
+                  headers: {
+                    Authorization: `Bearer ${process.env.GH_TOKEN}`,
+                    "Content-Type": "application/json",
+                  },
+                  body: JSON.stringify({
+                    body: `### MovieJournal Cloud Guardian Review\n\n${review}`
+                  }),
+                });
+              })
+              .catch((err) => {
+                console.error(err);
+                process.exit(1);
+              });
+          '

@@ -1,19 +1,18 @@
 import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
-import { AppView, resolveMediaType } from './types';
+import { AppView, MediaItem, resolveMediaType } from './types';
 import { useOnlineStatus } from './hooks/usePWAInstall';
-import { getTwoFactorStatus, approveTvPairingSession } from './services/firebase';
-import { useSpatialNavigation } from './hooks/useSpatialNavigation';
-import { Tv, Check, X } from './components/Icons';
+import { getTwoFactorStatus } from './services/firebase';
 
 // Modular Context Providers
 import { ConfigProvider, useConfig } from './context/ConfigContext';
 import { LibraryProvider, useLibrary } from './context/LibraryContext';
 import { NavigationProvider, useNavigation } from './context/NavigationContext';
 import { AmbientProvider } from './context/AmbientContext';
+import { SocialProvider, useSocial } from './context/SocialContext';
 
 // Eager Critical Shell & Default HomeView (Phase 1: <2s First Visible Content)
 import { BottomNav } from './components/BottomNav';
-import { TvTopBurgerNav } from './components/TvTopBurgerNav';
+import { DesktopTopNav } from './components/DesktopTopNav';
 import { GlobalBackground } from './components/GlobalBackground';
 import { Transitor } from './components/Transitor';
 import { DynamicIslandBar } from './components/DynamicIslandBar';
@@ -26,6 +25,9 @@ const IntroOpener = lazy(() =>
 );
 const SearchView = lazy(() =>
   import('./views/SearchView').then((m) => ({ default: m.SearchView }))
+);
+const FriendsView = lazy(() =>
+  import('./views/FriendsView').then((m) => ({ default: m.FriendsView }))
 );
 const WatchlistView = lazy(() =>
   import('./views/WatchlistView').then((m) => ({ default: m.WatchlistView }))
@@ -98,9 +100,6 @@ const AppShell: React.FC = () => {
     registerUserWithEmail,
     sendResetPasswordEmail,
     logoutUser,
-    tvMode,
-    setTvMode,
-    isTvMode,
   } = useConfig();
 
   const {
@@ -116,6 +115,7 @@ const AppShell: React.FC = () => {
     toggleShowFullyWatched,
     exportLibraryJson,
     importLibraryJson,
+    mergeImportedLibrary,
     resetLibraryData,
   } = useLibrary();
 
@@ -132,9 +132,41 @@ const AppShell: React.FC = () => {
     showNotification,
   } = useNavigation();
 
+  const { unreadSocialCount, recordActivity } = useSocial();
+
   const isOnline = useOnlineStatus();
   const [requiresTwoFactorChallenge, setRequiresTwoFactorChallenge] = useState(false);
   const [firstPaintDone, setFirstPaintDone] = useState(false);
+
+  // Match Night invite link deep-link (?match=XXXXXX)
+  const [pendingMatchCode, setPendingMatchCode] = useState<string | null>(() => {
+    try {
+      const code = new URLSearchParams(window.location.search).get('match');
+      if (!code) return null;
+      const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+      return clean.length === 6 ? clean : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const consumePendingMatchCode = useCallback(() => {
+    setPendingMatchCode(null);
+    try {
+      const url = new URL(window.location.href);
+      if (url.searchParams.has('match')) {
+        url.searchParams.delete('match');
+        window.history.replaceState({}, '', url.toString());
+      }
+    } catch {}
+  }, []);
+
+  // Auto-open Friends Match tab when user arrives via ?match=XXXXXX link
+  useEffect(() => {
+    if (pendingMatchCode && currentUser && !requiresTwoFactorChallenge && onboardingComplete) {
+      switchTab(AppView.FRIENDS);
+    }
+  }, [pendingMatchCode, currentUser, requiresTwoFactorChallenge, onboardingComplete, switchTab]);
 
   // Phase 1: Defer ambient background rendering until after First Paint
   useEffect(() => {
@@ -144,107 +176,36 @@ const AppShell: React.FC = () => {
     return () => window.cancelAnimationFrame(id);
   }, []);
 
-  // QR-Code Second-Screen TV Pairing Companion state (?tvPair=XXXXXX scanned from iPhone)
-  const [pendingTvPairCode, setPendingTvPairCode] = useState<string | null>(() => {
-    try {
-      const code = new URLSearchParams(window.location.search).get('tvPair');
-      return code ? code.replace(/\D/g, '').slice(0, 6) : null;
-    } catch {
-      return null;
-    }
-  });
-  const [tvPairBusy, setTvPairBusy] = useState(false);
-  const [tvPairSuccess, setTvPairSuccess] = useState(false);
-  const [tvPairError, setTvPairError] = useState<string | null>(null);
-
-  const clearTvPairUrlParam = useCallback(() => {
-    try {
-      const url = new URL(window.location.href);
-      if (url.searchParams.has('tvPair')) {
-        url.searchParams.delete('tvPair');
-        window.history.replaceState({}, '', url.toString());
-      }
-    } catch {}
-  }, []);
-
-  const handleConfirmScannedTvPair = async () => {
-    if (!pendingTvPairCode || pendingTvPairCode.length !== 6) return;
-    setTvPairBusy(true);
-    setTvPairError(null);
-    try {
-      await approveTvPairingSession(pendingTvPairCode);
-      setTvPairSuccess(true);
-      clearTvPairUrlParam();
-      showNotification(
-        language.startsWith('de')
-          ? 'Smart TV erfolgreich verbunden!'
-          : 'Smart TV successfully signed in!',
-        'success'
-      );
-      setTimeout(() => {
-        setPendingTvPairCode(null);
-        setTvPairSuccess(false);
-      }, 1800);
-    } catch (e: any) {
-      setTvPairError(
-        e?.message ||
-          (language.startsWith('de')
-            ? 'TV-Kopplung fehlgeschlagen oder abgelaufen.'
-            : 'TV pairing failed or expired.')
-      );
-    } finally {
-      setTvPairBusy(false);
-    }
-  };
-
-  // Global D-Pad Spatial Navigation & Hisense VIDAA Remote Key Engine
-  useSpatialNavigation({
-    enabled: true,
-    isTvMode,
-    onBackAction: () => {
-      if (pendingTvPairCode) {
-        setPendingTvPairCode(null);
-        clearTvPairUrlParam();
-        return true;
-      }
+  // Desktop keyboard Escape shortcut for closing overlays
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      const target = e.target as HTMLElement | null;
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
       if (isAuthModalOpen && currentUser && !requiresTwoFactorChallenge) {
         closeAuthModal();
-        return true;
+        return;
       }
       if (expandingItem) {
         closeExpand();
-        return true;
+        return;
       }
       if (activeOverlay) {
         goBack();
-        return true;
       }
-      if (activeTab !== AppView.HOME) {
-        switchTab(AppView.HOME);
-        return true;
-      }
-      return false;
-    },
-    onColorKey: (color) => {
-      if (color === 'red') {
-        if (isTvMode) {
-          window.dispatchEvent(new CustomEvent('mj:toggle-tv-menu'));
-        } else {
-          switchTab(AppView.HOME);
-        }
-      } else if (color === 'green') switchTab(AppView.SEARCH);
-      else if (color === 'yellow') switchTab(AppView.WATCHLIST);
-      else if (color === 'blue') {
-        switchTab(AppView.HOME);
-        setTimeout(() => {
-          window.dispatchEvent(new CustomEvent('mj:open-smart-shuffle'));
-        }, 60);
-      }
-    },
-    onToggleTvMenu: () => {
-      window.dispatchEvent(new CustomEvent('mj:toggle-tv-menu'));
-    },
-  });
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    isAuthModalOpen,
+    currentUser,
+    requiresTwoFactorChallenge,
+    closeAuthModal,
+    expandingItem,
+    closeExpand,
+    activeOverlay,
+    goBack,
+  ]);
 
   // Verify 2FA session ticket on boot when a user is signed in
   useEffect(() => {
@@ -266,10 +227,61 @@ const AppShell: React.FC = () => {
     };
   }, [currentUser?.uid]);
 
+  // Wrap watchlist & watched mutations to gently publish friend journal activities
+  const handleToggleWatchlistWithActivity = useCallback(
+    (item: MediaItem) => {
+      const mType = resolveMediaType(item) === 'tv' ? 'tv' : 'movie';
+      const wasIn = isInWatchlist(item.id, mType);
+      toggleWatchlist(item, showNotification);
+      if (!wasIn) {
+        recordActivity('added_watchlist', item).catch(() => {});
+      }
+    },
+    [isInWatchlist, toggleWatchlist, showNotification, recordActivity]
+  );
+
+  const handleToggleMovieWatchedWithActivity = useCallback(
+    (movieId: number) => {
+      const wasWatched = watchedMovies.includes(movieId);
+      toggleMovieWatched(movieId);
+      if (!wasWatched) {
+        const matched = watchlist.find(
+          (w) => w.id === movieId && resolveMediaType(w) !== 'tv'
+        );
+        if (matched) {
+          recordActivity('watched_movie', matched).catch(() => {});
+        }
+      }
+    },
+    [watchedMovies, toggleMovieWatched, watchlist, recordActivity]
+  );
+
+  const handleToggleShowWatchedWithActivity = useCallback(
+    (showId: number) => {
+      const wasWatched = manuallyWatchedShows.includes(showId);
+      toggleShowFullyWatched(showId);
+      if (!wasWatched) {
+        const matched = watchlist.find(
+          (w) => w.id === showId && resolveMediaType(w) === 'tv'
+        );
+        if (matched) {
+          recordActivity('completed_season', matched).catch(() => {});
+        }
+      }
+    },
+    [manuallyWatchedShows, toggleShowFullyWatched, watchlist, recordActivity]
+  );
+
   const handleResetLibrary = () => {
     resetLibraryData();
     showNotification('Library & Watchlist reset', 'info');
   };
+
+  const handleOpenFriendsFromDetail = useCallback(() => {
+    if (expandingItem) closeExpand();
+    if (activeOverlay) goBack();
+    switchTab(AppView.FRIENDS);
+  }, [expandingItem, closeExpand, activeOverlay, goBack, switchTab]);
 
   const requiresInitialAuthGate = isAuthReady && (!currentUser || requiresTwoFactorChallenge);
   const shouldShowStandaloneIntro =
@@ -284,6 +296,13 @@ const AppShell: React.FC = () => {
     !onboardingComplete &&
     Boolean(tmdb);
 
+  const showPrimaryChrome =
+    !activeOverlay &&
+    !expandingItem &&
+    !showIntro &&
+    !shouldShowAuthStage &&
+    !shouldShowOnboarding;
+
   return (
     <div
       className="fixed inset-0 bg-black text-white font-sans selection:bg-accent-300 overflow-hidden"
@@ -296,6 +315,17 @@ const AppShell: React.FC = () => {
         isOnline={isOnline}
         language={language}
       />
+
+      {/* Desktop Top Navigation Bar (Editorial 3-Zone Header, md+ only) */}
+      {showPrimaryChrome && (
+        <DesktopTopNav
+          currentView={activeTab}
+          navigate={switchTab}
+          language={language}
+          unreadSocialCount={unreadSocialCount}
+          userDisplayName={currentUser?.displayName || currentUser?.email}
+        />
+      )}
 
       {/* 1. Standalone 60fps Cinema Projector Intro (Deferred until after First Paint) */}
       {shouldShowStandaloneIntro && tmdb && (
@@ -311,7 +341,6 @@ const AppShell: React.FC = () => {
             tmdb={tmdb}
             language={language}
             region={region}
-            isTvMode={isTvMode}
             isModal={isAuthModalOpen && Boolean(currentUser) && !requiresTwoFactorChallenge}
             startWithIntro={showIntro && !isAuthModalOpen && !requiresTwoFactorChallenge}
             forceTwoFactorChallenge={requiresTwoFactorChallenge}
@@ -356,7 +385,7 @@ const AppShell: React.FC = () => {
 
       {/* Active-Tab-Only Rendering with Per-Tab Code-Splitting & Skeleton Fallbacks */}
       {tmdb && (
-        <main className="relative w-full h-full z-10 overflow-y-auto overflow-x-hidden no-scrollbar ios-touch-rail pb-[calc(env(safe-area-inset-bottom)+5.5rem)]">
+        <main className="relative w-full h-full z-10 overflow-y-auto overflow-x-hidden no-scrollbar ios-touch-rail md:pt-14 pb-[calc(env(safe-area-inset-bottom)+4.5rem)] md:pb-12">
           <Suspense fallback={<ViewSkeletonFallback />}>
             {activeTab === AppView.HOME && (
               <HomeView
@@ -366,7 +395,7 @@ const AppShell: React.FC = () => {
                 watchlist={watchlist}
                 watchedCompositeKeys={watchedCompositeKeys}
                 watchedEpisodes={watchedEpisodes}
-                onToggleWatchlist={(item) => toggleWatchlist(item, showNotification)}
+                onToggleWatchlist={handleToggleWatchlistWithActivity}
                 userGenres={userGenres}
                 userProviders={userProviders}
               />
@@ -381,6 +410,18 @@ const AppShell: React.FC = () => {
                 watchlist={watchlist}
                 watchedCompositeKeys={watchedCompositeKeys}
                 userGenres={userGenres}
+              />
+            )}
+
+            {activeTab === AppView.FRIENDS && (
+              <FriendsView
+                tmdb={tmdb}
+                navigate={navigateToDetail}
+                watchlist={watchlist}
+                onToggleWatchlist={handleToggleWatchlistWithActivity}
+                onNotify={showNotification}
+                initialMatchCode={pendingMatchCode}
+                onConsumeMatchCode={consumePendingMatchCode}
               />
             )}
 
@@ -402,8 +443,11 @@ const AppShell: React.FC = () => {
                 watchedEpisodes={watchedEpisodes}
                 watchedMovies={watchedMovies}
                 manuallyWatchedShows={manuallyWatchedShows}
-                onToggleMovieWatched={toggleMovieWatched}
-                onToggleShowWatched={toggleShowFullyWatched}
+                onToggleMovieWatched={handleToggleMovieWatchedWithActivity}
+                onToggleShowWatched={handleToggleShowWatchedWithActivity}
+                userProviders={userProviders}
+                region={region}
+                onOpenCalendar={() => switchTab(AppView.CALENDAR)}
               />
             )}
 
@@ -420,6 +464,8 @@ const AppShell: React.FC = () => {
                   const ok = importLibraryJson(rawJson);
                   return { ok, count: ok ? watchlist.length : 0 };
                 }}
+                onMergeImportedLibrary={mergeImportedLibrary}
+                onOpenFriends={() => switchTab(AppView.FRIENDS)}
                 onNotify={showNotification}
                 currentTheme={theme}
                 setTheme={setTheme}
@@ -435,9 +481,6 @@ const AppShell: React.FC = () => {
                 isCloudSynced={isCloudSynced}
                 openAuthModal={openAuthModal}
                 logoutUser={logoutUser}
-                tvMode={tvMode}
-                setTvMode={setTvMode}
-                isTvMode={isTvMode}
               />
             )}
           </Suspense>
@@ -481,9 +524,11 @@ const AppShell: React.FC = () => {
                 expandingItem.item.id,
                 resolveMediaType(expandingItem.item)
               )}
-              onToggleWatchlist={(item) => toggleWatchlist(item, showNotification)}
+              onToggleWatchlist={handleToggleWatchlistWithActivity}
               watchedEpisodes={watchedEpisodes[expandingItem.item.id] || []}
               onToggleEpisode={(epId) => toggleEpisodeWatched(expandingItem.item.id, epId)}
+              onNotify={showNotification}
+              onOpenFriendsTab={handleOpenFriendsFromDetail}
               isOverlay={true}
             />
           </Suspense>
@@ -525,11 +570,13 @@ const AppShell: React.FC = () => {
                   activeOverlay.params?.id || 0,
                   activeOverlay.params?.type || 'movie'
                 )}
-                onToggleWatchlist={(item) => toggleWatchlist(item, showNotification)}
+                onToggleWatchlist={handleToggleWatchlistWithActivity}
                 watchedEpisodes={watchedEpisodes[activeOverlay.params?.id || 0] || []}
                 onToggleEpisode={(epId) =>
                   toggleEpisodeWatched(activeOverlay.params?.id || 0, epId)
                 }
+                onNotify={showNotification}
+                onOpenFriendsTab={handleOpenFriendsFromDetail}
               />
             )}
           </Suspense>
@@ -562,136 +609,28 @@ const AppShell: React.FC = () => {
           tmdb={tmdb}
           navigate={navigateToDetail}
           isInWatchlist={isInWatchlist}
-          onToggleWatchlist={(item) => toggleWatchlist(item, showNotification)}
+          onToggleWatchlist={handleToggleWatchlistWithActivity}
           watchedCompositeKeys={watchedCompositeKeys}
           onToggleWatched={(item) => {
             const mediaKind = resolveMediaType(item) === 'tv' ? 'tv' : 'movie';
             if (mediaKind === 'tv') {
-              toggleShowFullyWatched(item.id);
+              handleToggleShowWatchedWithActivity(item.id);
             } else {
-              toggleMovieWatched(item.id);
+              handleToggleMovieWatchedWithActivity(item.id);
             }
           }}
         />
       )}
 
-      {/* Second-Screen QR-Code Approval Modal when ?tvPair=XXXXXX is opened on Smartphone */}
-      {pendingTvPairCode && currentUser && !requiresTwoFactorChallenge && (
-        <div
-          data-tv-scope="modal"
-          className="fixed inset-0 z-[190] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 animate-fade-in"
-        >
-          <div className="w-full max-w-md rounded-3xl bg-zinc-950 border border-white/15 p-6 shadow-2xl space-y-5">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300">
-                  <Tv size={22} />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">
-                    {language.startsWith('de')
-                      ? 'Smart TV jetzt verbinden?'
-                      : 'Connect Smart TV now?'}
-                  </h3>
-                  <p className="text-xs text-zinc-400">
-                    {language.startsWith('de')
-                      ? `Als ${currentUser.displayName || currentUser.email} auf dem Fernseher anmelden`
-                      : `Sign in as ${currentUser.displayName || currentUser.email} on the TV`}
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setPendingTvPairCode(null);
-                  clearTvPairUrlParam();
-                }}
-                className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-zinc-400 hover:text-white"
-              >
-                <X size={16} />
-              </button>
-            </div>
-
-            <div className="rounded-2xl bg-black border border-white/10 py-3.5 px-4 text-center">
-              <div className="text-[11px] uppercase tracking-widest text-zinc-400 font-semibold mb-1">
-                {language.startsWith('de') ? 'TV-Kopplungscode' : 'TV Pairing Code'}
-              </div>
-              <div className="text-2xl font-black font-mono tracking-[0.28em] text-white">
-                {pendingTvPairCode.slice(0, 3)} {pendingTvPairCode.slice(3, 6)}
-              </div>
-            </div>
-
-            {tvPairError && (
-              <div className="rounded-xl bg-red-500/10 border border-red-500/25 px-3.5 py-2.5 text-xs text-red-300 font-medium">
-                {tvPairError}
-              </div>
-            )}
-
-            {tvPairSuccess ? (
-              <div className="rounded-xl bg-emerald-500/15 border border-emerald-500/30 px-4 py-3 text-xs text-emerald-300 font-semibold flex items-center justify-center gap-2">
-                <Check size={16} />
-                {language.startsWith('de')
-                  ? 'Fernseher erfolgreich gekoppelt!'
-                  : 'TV successfully paired!'}
-              </div>
-            ) : (
-              <div className="flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPendingTvPairCode(null);
-                    clearTvPairUrlParam();
-                  }}
-                  className="flex-1 py-3 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] text-xs font-semibold text-zinc-300 transition-colors"
-                >
-                  {language.startsWith('de') ? 'Abbrechen' : 'Cancel'}
-                </button>
-                <button
-                  type="button"
-                  disabled={tvPairBusy}
-                  onClick={handleConfirmScannedTvPair}
-                  className="flex-1 py-3 rounded-xl bg-white text-black hover:bg-zinc-200 text-xs font-bold transition-colors disabled:opacity-50"
-                >
-                  {tvPairBusy
-                    ? language.startsWith('de')
-                      ? 'Koppelt...'
-                      : 'Pairing...'
-                    : language.startsWith('de')
-                    ? 'TV freigeben'
-                    : 'Approve TV'}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Smart TV Top Burger Menu & Pointer Scroll Controls (ONLY on TVs) */}
-      {isTvMode && !showIntro && !shouldShowAuthStage && !shouldShowOnboarding && (
-        <TvTopBurgerNav
+      {/* Mobile iOS Bottom Tab Bar (hidden on md+ Desktop where DesktopTopNav takes over) */}
+      {showPrimaryChrome && (
+        <BottomNav
           currentView={activeTab}
           navigate={switchTab}
           language={language}
-          hasActiveOverlay={Boolean(activeOverlay || expandingItem)}
-          onGoBackOverlay={() => {
-            if (expandingItem) {
-              closeExpand();
-            } else if (activeOverlay) {
-              goBack();
-            }
-          }}
+          unreadSocialCount={unreadSocialCount}
         />
       )}
-
-      {/* Bottom Navigation Bar (ONLY on Touch Devices & PCs — hidden on Smart TVs) */}
-      {!isTvMode &&
-        !activeOverlay &&
-        !expandingItem &&
-        !showIntro &&
-        !shouldShowAuthStage &&
-        !shouldShowOnboarding && (
-          <BottomNav currentView={activeTab} navigate={switchTab} />
-        )}
     </div>
   );
 };
@@ -700,11 +639,13 @@ const App: React.FC = () => {
   return (
     <ConfigProvider>
       <LibraryProvider>
-        <NavigationProvider>
-          <AmbientProvider>
-            <AppShell />
-          </AmbientProvider>
-        </NavigationProvider>
+        <SocialProvider>
+          <NavigationProvider>
+            <AmbientProvider>
+              <AppShell />
+            </AmbientProvider>
+          </NavigationProvider>
+        </SocialProvider>
       </LibraryProvider>
     </ConfigProvider>
   );

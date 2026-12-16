@@ -11,16 +11,20 @@ import {
   Check,
   Play,
   Plus,
-  Sparkles,
   Search,
   X,
   ChevronLeft,
   ChevronRight,
+  Award,
+  Calendar,
+  TrendingUp,
 } from '../components/Icons';
 import { TmdbService } from '../services/tmdb';
 import { useAmbientActions } from '../context/AmbientContext';
 import { SafeImage } from '../components/SafeImage';
 import { MediaCard } from '../components/MovieCard';
+import { AboHopperPanel } from '../components/AboHopperPanel';
+import { KinoDnaModal } from '../components/KinoDnaModal';
 import {
   getOptimalCardPosterSize,
   getMaxParallelRequests,
@@ -37,9 +41,13 @@ interface WatchlistViewProps {
   onToggleMovieWatched: (id: number) => void;
   onToggleShowWatched: (id: number) => void;
   onToggleEpisode?: (showId: number, episodeId: number) => void;
+  userProviders?: number[];
+  region?: string;
+  onOpenCalendar?: () => void;
 }
 
 type MediaFilter = 'all' | 'movie' | 'tv';
+type LibraryMode = 'library' | 'abohopper';
 
 interface WatchlistRailProps {
   title: string;
@@ -108,21 +116,17 @@ const WatchlistRailComponent: React.FC<WatchlistRailProps> = ({
           <div className="hidden md:flex items-center gap-2 opacity-0 group-hover/row:opacity-100 transition-opacity duration-200">
             <button
               type="button"
-              tabIndex={-1}
-              data-tv-ignore="true"
               onClick={() => scroll('left')}
-              aria-label="Scroll left"
-              className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full bg-white/5 hover:bg-white/20 backdrop-blur-sm transition-all active:scale-95"
+              aria-label={tmdb.getLanguage().toLowerCase().startsWith('de') ? 'Nach links scrollen' : 'Scroll left'}
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.16] backdrop-blur-sm transition-all active:scale-95 cursor-pointer"
             >
               <ChevronLeft size={18} />
             </button>
             <button
               type="button"
-              tabIndex={-1}
-              data-tv-ignore="true"
               onClick={() => scroll('right')}
-              aria-label="Scroll right"
-              className="min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full bg-white/5 hover:bg-white/20 backdrop-blur-sm transition-all active:scale-95"
+              aria-label={tmdb.getLanguage().toLowerCase().startsWith('de') ? 'Nach rechts scrollen' : 'Scroll right'}
+              className="w-10 h-10 flex items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.16] backdrop-blur-sm transition-all active:scale-95 cursor-pointer"
             >
               <ChevronRight size={18} />
             </button>
@@ -133,7 +137,6 @@ const WatchlistRailComponent: React.FC<WatchlistRailProps> = ({
       {/* Horizontal Cinema Rail (60fps iOS momentum scroll + progressive DOM windowing) */}
       <div
         ref={rowRef}
-        data-tv-row="true"
         onScroll={handleRailScroll}
         className="relative z-10 flex overflow-x-auto overflow-y-hidden gap-[clamp(0.65rem,2.4vw,1.1rem)] px-[var(--fluid-page-px)] pb-4 pt-1 no-scrollbar ios-touch-rail items-stretch"
       >
@@ -184,7 +187,12 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
   manuallyWatchedShows,
   onToggleMovieWatched,
   onToggleShowWatched,
+  userProviders = [],
+  region = 'DE',
+  onOpenCalendar,
 }) => {
+  const [libraryMode, setLibraryMode] = useState<LibraryMode>('library');
+  const [isKinoDnaOpen, setIsKinoDnaOpen] = useState(false);
   const [mediaFilter, setMediaFilter] = useState<MediaFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -410,92 +418,158 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
       }}
       className="min-h-screen bg-transparent sm:pt-10 pb-36 max-w-[1700px] mx-auto animate-fade-in"
     >
-      {/* Header Bar with Apple-TV Segmented Filter & Search */}
-      <div className="px-[var(--fluid-page-px)] flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-5 sm:mb-7">
-        <div>
-          <h1 className="text-[length:var(--fluid-h1)] font-black tracking-tight text-white font-display leading-tight">
-            {isDe ? 'Watchlist' : 'Watchlist'}
-          </h1>
-        </div>
+      {/* Header Bar with Editorial Library Tabs & Action Tools */}
+      <div className="px-[var(--fluid-page-px)] space-y-4 mb-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="text-[length:var(--fluid-h1)] font-black tracking-tight text-white font-display leading-tight">
+              {isDe ? 'Bibliothek' : 'Library'}
+            </h1>
+          </div>
 
-        <div className="flex items-center gap-2.5">
-          {/* Expandable Search Filter */}
-          {isSearchOpen ? (
-            <div className="relative flex-1 sm:w-56">
-              <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none"
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={isDe ? 'Titel filtern...' : 'Filter titles...'}
-                autoFocus
-                className="w-full pl-8 pr-8 py-2 rounded-xl bg-zinc-900/90 border border-white/15 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchQuery('');
-                  setIsSearchOpen(false);
-                }}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          ) : (
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Kino-DNA Story Card Button */}
             <button
               type="button"
-              onClick={() => setIsSearchOpen(true)}
-              aria-label={isDe ? 'Watchlist durchsuchen' : 'Search Watchlist'}
-              className="w-9 h-9 rounded-full bg-zinc-950/90 border border-white/15 text-zinc-300 hover:text-white flex items-center justify-center shrink-0 transition-colors"
+              onClick={() => setIsKinoDnaOpen(true)}
+              className="px-3.5 py-2 rounded-xl bg-[#0E0E11] hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Search size={15} />
+              <Award size={14} />
+              <span>Kino-DNA</span>
             </button>
-          )}
 
-          {/* True Sliding Capsule Toggle (Alle | Filme | Serien) */}
-          <div className="bg-zinc-950/90 border border-white/15 rounded-full p-1 backdrop-blur-xl shadow-inner">
-            <div className="relative grid grid-cols-3 items-center min-w-[clamp(192px,48vw,240px)] select-none">
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute top-0 bottom-0 left-0 w-1/3 rounded-full bg-white shadow-[0_2px_12px_rgba(255,255,255,0.28)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                style={{
-                  transform: `translate3d(${
-                    (['all', 'movie', 'tv'] as const).indexOf(mediaFilter) * 100
-                  }%, 0, 0)`,
-                }}
-              />
-              {(
-                [
-                  { id: 'all', labelDe: 'Alle', labelEn: 'All' },
-                  { id: 'movie', labelDe: 'Filme', labelEn: 'Movies' },
-                  { id: 'tv', labelDe: 'Serien', labelEn: 'Series' },
-                ] as const
-              ).map((f) => {
-                const active = mediaFilter === f.id;
-                return (
+            {/* Mobile/Compact Calendar Shortcut */}
+            {onOpenCalendar && (
+              <button
+                type="button"
+                onClick={onOpenCalendar}
+                className="md:hidden px-3.5 py-2 rounded-xl bg-[#0E0E11] hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Calendar size={14} />
+                <span>{isDe ? 'Kalender' : 'Calendar'}</span>
+              </button>
+            )}
+
+            {libraryMode === 'library' && (
+              <>
+                {isSearchOpen ? (
+                  <div className="relative flex-1 sm:w-52">
+                    <Search
+                      size={14}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400 pointer-events-none"
+                    />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder={isDe ? 'Titel filtern...' : 'Filter titles...'}
+                      autoFocus
+                      className="w-full pl-8 pr-8 py-2 rounded-xl bg-zinc-900/90 border border-white/15 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-white/30"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearchQuery('');
+                        setIsSearchOpen(false);
+                      }}
+                      aria-label={isDe ? 'Filter schließen' : 'Close filter'}
+                      className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-zinc-400 hover:text-white cursor-pointer"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                ) : (
                   <button
-                    key={f.id}
                     type="button"
-                    onClick={() => setMediaFilter(f.id)}
-                    className={`relative z-10 px-3.5 py-1.5 rounded-full text-xs font-bold transition-colors duration-300 text-center whitespace-nowrap ${
-                      active ? 'text-black' : 'text-zinc-400 hover:text-white'
-                    }`}
+                    onClick={() => setIsSearchOpen(true)}
+                    aria-label={isDe ? 'Watchlist durchsuchen' : 'Search Watchlist'}
+                    className="w-10 h-10 rounded-xl bg-[#0E0E11] hover:bg-white/10 border border-white/10 text-zinc-300 hover:text-white flex items-center justify-center shrink-0 transition-colors cursor-pointer"
                   >
-                    {isDe ? f.labelDe : f.labelEn}
+                    <Search size={15} />
                   </button>
-                );
-              })}
-            </div>
+                )}
+
+                {/* Media Filter Capsule (Alle | Filme | Serien) */}
+                <div className="bg-zinc-950/90 border border-white/15 rounded-xl p-1">
+                  <div className="relative grid grid-cols-3 items-center min-w-[180px] select-none">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute top-0 bottom-0 left-0 w-1/3 rounded-lg bg-white transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{
+                        transform: `translate3d(${
+                          (['all', 'movie', 'tv'] as const).indexOf(mediaFilter) * 100
+                        }%, 0, 0)`,
+                      }}
+                    />
+                    {(
+                      [
+                        { id: 'all', labelDe: 'Alle', labelEn: 'All' },
+                        { id: 'movie', labelDe: 'Filme', labelEn: 'Movies' },
+                        { id: 'tv', labelDe: 'Serien', labelEn: 'Series' },
+                      ] as const
+                    ).map((f) => {
+                      const active = mediaFilter === f.id;
+                      return (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setMediaFilter(f.id)}
+                          className={`relative z-10 px-3 py-1 rounded-lg text-xs font-bold transition-colors duration-200 text-center whitespace-nowrap cursor-pointer ${
+                            active ? 'text-black' : 'text-zinc-400 hover:text-white'
+                          }`}
+                        >
+                          {isDe ? f.labelDe : f.labelEn}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
+        </div>
+
+        {/* Clean Underline Tab Switch: Watchlist & Verlauf vs. Abo-Hopper */}
+        <div className="flex items-center gap-6 border-b border-white/[0.08]">
+          <button
+            type="button"
+            onClick={() => setLibraryMode('library')}
+            className={`relative pb-3 text-sm font-semibold transition-colors cursor-pointer ${
+              libraryMode === 'library' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            {isDe ? 'Watchlist & Verlauf' : 'Watchlist & History'}
+            {libraryMode === 'library' && (
+              <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-white" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLibraryMode('abohopper')}
+            className={`relative pb-3 text-sm font-semibold transition-colors flex items-center gap-1.5 cursor-pointer ${
+              libraryMode === 'abohopper' ? 'text-white' : 'text-zinc-500 hover:text-zinc-300'
+            }`}
+          >
+            <TrendingUp size={14} />
+            <span>{isDe ? 'Abo-Hopper (DACH)' : 'Abo-Hopper Optimizer'}</span>
+            {libraryMode === 'abohopper' && (
+              <span className="absolute bottom-0 left-0 right-0 h-[1.5px] bg-white" />
+            )}
+          </button>
         </div>
       </div>
 
-      {/* Empty State */}
-      {totalVisibleCount === 0 ? (
+      {libraryMode === 'abohopper' ? (
+        <AboHopperPanel
+          watchlist={watchlist}
+          watchedMovies={watchedMovies}
+          manuallyWatchedShows={manuallyWatchedShows}
+          userProviders={userProviders}
+          region={region}
+          tmdb={tmdb}
+        />
+      ) : totalVisibleCount === 0 ? (
         <div className="px-[var(--fluid-page-px)]">
           <div className="rounded-3xl bg-zinc-900/50 border border-white/10 p-10 sm:p-14 text-center max-w-lg mx-auto my-8 space-y-3.5">
             <div className="w-12 h-12 rounded-2xl bg-white/10 text-zinc-300 flex items-center justify-center mx-auto">
@@ -556,21 +630,18 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
                   className="absolute bottom-0 left-0 right-0 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
                 >
                   <div className="space-y-2 max-w-2xl">
-                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-md text-[clamp(0.625rem,1.8vw,0.72rem)] font-bold uppercase tracking-wider text-white">
-                      <Sparkles size={11} className="text-accent" />
-                      <span>
-                        {isItemInProgress(heroItem)
-                          ? isDe
-                            ? 'Weiter schauen'
-                            : 'Continue Watching'
-                          : isUpcomingRelease(heroItem)
-                          ? isDe
-                            ? 'Demnächst vormerken'
-                            : 'Upcoming Release'
-                          : isDe
-                          ? 'Als Nächstes schauen'
-                          : 'Up Next'}
-                      </span>
+                    <div className="text-xs font-semibold text-zinc-300 tracking-wide">
+                      {isItemInProgress(heroItem)
+                        ? isDe
+                          ? 'Weiter schauen'
+                          : 'Continue Watching'
+                        : isUpcomingRelease(heroItem)
+                        ? isDe
+                          ? 'Demnächst vormerken'
+                          : 'Upcoming Release'
+                        : isDe
+                        ? 'Als Nächstes schauen'
+                        : 'Up Next'}
                     </div>
 
                     <h2
@@ -705,6 +776,17 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({
             getBottomBadge={getBottomBadge}
           />
         </div>
+      )}
+
+      {isKinoDnaOpen && (
+        <KinoDnaModal
+          watchlist={watchlist}
+          watchedMovies={watchedMovies}
+          watchedEpisodes={watchedEpisodes}
+          manuallyWatchedShows={manuallyWatchedShows}
+          language={tmdb.getLanguage()}
+          onClose={() => setIsKinoDnaOpen(false)}
+        />
       )}
     </div>
   );

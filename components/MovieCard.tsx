@@ -4,7 +4,7 @@ import { Star, Check, Eye } from './Icons';
 import { TmdbService } from '../services/tmdb';
 import { SafeImage } from './SafeImage';
 import { haptics } from '../services/haptics';
-import { detectTvUserAgent, getOptimalCardPosterSize } from '../services/performanceMonitor';
+import { getOptimalCardPosterSize } from '../services/performanceMonitor';
 
 interface MediaCardProps {
   item: MediaItem;
@@ -42,7 +42,8 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
   bottomInfo,
   bottomInfoColor = 'default',
 }) => {
-  const title = item?.title || item?.name || 'Untitled';
+  const isDe = (tmdb?.getLanguage() || 'de-DE').toLowerCase().startsWith('de');
+  const title = item?.title || item?.name || (isDe ? 'Unbekannt' : 'Untitled');
   const numVote = Number(item?.vote_average || 0);
   const rating = Number.isFinite(numVote) && numVote > 0 ? numVote.toFixed(1) : null;
   const mediaType = resolveMediaType(item);
@@ -95,8 +96,6 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
   const triggerIntentPreload = () => {
     clearHoverTimer();
     if (!tmdb) return;
-    // Phase 5: Disable hover-intent network preloading on touch devices & Smart TVs
-    if (detectTvUserAgent()) return;
     if (
       typeof window !== 'undefined' &&
       typeof window.matchMedia === 'function' &&
@@ -154,9 +153,7 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    const code = e.keyCode || e.which;
-    // Allow 'i' (Info) or VIDAA Yellow key (405) or ContextMenu key to open QuickPeekSheet on TV
-    if (e.key === 'i' || e.key === 'I' || e.key === 'ContextMenu' || code === 405) {
+    if (e.key === 'i' || e.key === 'I' || e.key === 'ContextMenu') {
       e.preventDefault();
       e.stopPropagation();
       window.dispatchEvent(
@@ -166,7 +163,7 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
       );
       return;
     }
-    if (e.key === 'Enter' || e.key === ' ' || code === 13) {
+    if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
       if (cardRef.current) {
         haptics.light();
@@ -203,23 +200,33 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
     onToggleWatched ? (
       <button
         type="button"
-        tabIndex={-1}
-        data-tv-ignore="true"
-        aria-label={isWatched ? 'Mark as unwatched' : 'Mark as watched'}
+        aria-label={
+          isWatched
+            ? isDe
+              ? 'Als ungesehen markieren'
+              : 'Mark as unwatched'
+            : isDe
+            ? 'Als gesehen markieren'
+            : 'Mark as watched'
+        }
         onClick={(e) => {
           e.stopPropagation();
           onToggleWatched(e);
         }}
-        className={`absolute top-2 right-2 z-30 min-w-[32px] min-h-[32px] flex items-center justify-center rounded-full shadow-lg transition-all duration-200 ${
-          isWatched
-            ? 'bg-green-500 text-black hover:bg-green-400'
-            : 'bg-black/65 text-white/85 hover:bg-white hover:text-black'
-        }`}
+        className="focusable-rounded absolute top-0 right-0 z-30 w-11 h-11 flex items-center justify-center cursor-pointer"
       >
-        {isWatched ? <Check size={14} strokeWidth={3} /> : <Eye size={14} />}
+        <span
+          className={`w-7 h-7 flex items-center justify-center rounded-full shadow-lg transition-colors duration-150 ${
+            isWatched
+              ? 'bg-emerald-500 text-black hover:bg-emerald-400'
+              : 'bg-black/70 text-white/90 border border-white/15 hover:bg-white hover:text-black'
+          }`}
+        >
+          {isWatched ? <Check size={13} strokeWidth={3} /> : <Eye size={13} />}
+        </span>
       </button>
     ) : isWatched ? (
-      <div className="absolute top-2 right-2 z-30 min-w-[28px] min-h-[28px] flex items-center justify-center rounded-full bg-green-500 text-black shadow-lg pointer-events-none">
+      <div className="absolute top-2 right-2 z-30 w-7 h-7 flex items-center justify-center rounded-full bg-emerald-500 text-black shadow-lg pointer-events-none">
         <Check size={13} strokeWidth={3} />
       </div>
     ) : null;
@@ -228,7 +235,7 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
     bottomInfo ? (
       <div
         className={`absolute bottom-2.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wide shadow-lg z-20 whitespace-nowrap ${
-          bottomInfoColor === 'blue' ? 'bg-indigo-600/90 text-white' : 'bg-zinc-900/90 text-zinc-200'
+          bottomInfoColor === 'blue' ? 'bg-accent text-white' : 'bg-zinc-900/90 text-zinc-200'
         }`}
       >
         {bottomInfo}
@@ -241,7 +248,6 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
       <div
         ref={cardRef}
         tabIndex={0}
-        data-tv-card="true"
         style={{
           width: 'var(--fluid-ranked-w)',
         }}
@@ -294,7 +300,6 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
       <div
         ref={cardRef}
         tabIndex={0}
-        data-tv-card="true"
         style={{ width: 'var(--fluid-backdrop-w)' }}
         className={`focusable group relative flex-shrink-0 aspect-video cursor-pointer transition-transform duration-150 ease-out active:scale-[0.98] outline-none rounded-2xl ios-snap-card ${
           isPressing ? 'scale-95' : ''
@@ -346,7 +351,6 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
       <div
         ref={cardRef}
         tabIndex={0}
-        data-tv-card="true"
         className={`focusable group relative w-full cursor-pointer outline-none rounded-2xl active:scale-[0.98] transition-transform duration-150 ${
           isPressing ? 'scale-95' : ''
         } ${className}`}
@@ -396,7 +400,6 @@ const MediaCardComponent: React.FC<MediaCardProps> = ({
     <div
       ref={cardRef}
       tabIndex={0}
-      data-tv-card="true"
       style={{ width: 'var(--fluid-card-w)' }}
       className={`focusable group relative flex-shrink-0 cursor-pointer transition-transform duration-150 ease-out active:scale-[0.97] outline-none rounded-2xl ios-snap-card ${
         isPressing ? 'scale-95' : ''

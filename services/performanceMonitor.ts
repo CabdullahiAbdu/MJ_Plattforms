@@ -49,15 +49,6 @@ export function detectTvUserAgent(uaOverride?: string): boolean {
       : typeof navigator !== 'undefined'
       ? navigator.userAgent || ''
       : '';
-  if (typeof window !== 'undefined' && uaOverride === undefined) {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('tv') === '1' || params.get('mode') === 'tv') return true;
-      if (document.documentElement?.getAttribute('data-tv-mode') === 'true') return true;
-    } catch {
-      // ignore
-    }
-  }
   return /VIDAA|Hisense|SmartTV|SMART-TV|HbbTV|NetCast|Web0S|WebOS|Tizen|Viera|BRAVIA|AFT|GoogleTV|Android TV|AppleTV|Roku|PlayStation|Xbox|Large Screen|VEWD|Odin/i.test(
     ua
   );

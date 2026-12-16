@@ -353,5 +353,346 @@ service cloud.firestore {
         incoming().uid == userId;
       allow delete: if isOwner(userId) && isValidId(userId);
     }
+
+    // --- Social & Match Night Validation Blueprints (Zero-PII, Strict Schema) ---
+
+    function isValidMatchCode(code) {
+      return code is string && code.size() == 6 && code.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidPublicProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'handle',
+          'handleLower',
+          'displayName',
+          'photoURL',
+          'favoriteGenres',
+          'updatedAtMs'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'handle',
+          'handleLower',
+          'displayName',
+          'photoURL',
+          'favoriteGenres',
+          'updatedAtMs'
+        ]) &&
+        data.uid is string && isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.handle is string && data.handle.size() >= 3 && data.handle.size() <= 24 && data.handle.matches('^[a-zA-Z0-9_]{3,24}$') &&
+        data.handleLower is string && data.handleLower.size() >= 3 && data.handleLower.size() <= 24 && data.handleLower.matches('^[a-z0-9_]{3,24}$') &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.favoriteGenres is list && data.favoriteGenres.size() <= 10 && (data.favoriteGenres.size() == 0 || data.favoriteGenres[0] is number) &&
+        data.updatedAtMs is number && data.updatedAtMs > 0;
+    }
+
+    function isValidFriendRequest(data) {
+      return data.keys().hasAll([
+          'fromUid',
+          'fromHandle',
+          'fromName',
+          'toUid',
+          'toHandle',
+          'status',
+          'createdAtMs',
+          'updatedAtMs'
+        ]) &&
+        data.keys().hasOnly([
+          'fromUid',
+          'fromHandle',
+          'fromName',
+          'toUid',
+          'toHandle',
+          'status',
+          'createdAtMs',
+          'updatedAtMs'
+        ]) &&
+        data.fromUid is string && isValidId(data.fromUid) &&
+        data.toUid is string && isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        data.fromHandle is string && data.fromHandle.size() >= 3 && data.fromHandle.size() <= 24 &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
+        data.toHandle is string && data.toHandle.size() >= 3 && data.toHandle.size() <= 24 &&
+        data.status is string && (data.status == 'pending' || data.status == 'accepted' || data.status == 'declined') &&
+        data.createdAtMs is number && data.createdAtMs > 0 &&
+        data.updatedAtMs is number && data.updatedAtMs > 0;
+    }
+
+    function isValidFriendship(data) {
+      return data.keys().hasAll(['users', 'userHandles', 'userNames', 'createdAtMs']) &&
+        data.keys().hasOnly(['users', 'userHandles', 'userNames', 'createdAtMs']) &&
+        data.users is list && data.users.size() == 2 &&
+        data.users[0] is string && isValidId(data.users[0]) &&
+        data.users[1] is string && isValidId(data.users[1]) &&
+        data.users[0] != data.users[1] &&
+        data.userHandles is map &&
+        data.userNames is map &&
+        data.createdAtMs is number && data.createdAtMs > 0;
+    }
+
+    function isValidRecommendation(data) {
+      return data.keys().hasAll([
+          'fromUid',
+          'fromHandle',
+          'fromName',
+          'toUid',
+          'pairId',
+          'mediaId',
+          'mediaType',
+          'title',
+          'posterPath',
+          'voteAverage',
+          'note',
+          'status',
+          'createdAtMs'
+        ]) &&
+        data.keys().hasOnly([
+          'fromUid',
+          'fromHandle',
+          'fromName',
+          'toUid',
+          'pairId',
+          'mediaId',
+          'mediaType',
+          'title',
+          'posterPath',
+          'voteAverage',
+          'note',
+          'status',
+          'createdAtMs'
+        ]) &&
+        data.fromUid is string && isValidId(data.fromUid) &&
+        data.toUid is string && isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        data.fromHandle is string && data.fromHandle.size() >= 3 && data.fromHandle.size() <= 24 &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
+        data.pairId is string && data.pairId.size() >= 3 && data.pairId.size() <= 260 && data.pairId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.mediaId is number && data.mediaId > 0 &&
+        data.mediaType is string && (data.mediaType == 'movie' || data.mediaType == 'tv') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 220 &&
+        data.posterPath is string && data.posterPath.size() <= 300 &&
+        data.voteAverage is number && data.voteAverage >= 0 && data.voteAverage <= 10 &&
+        data.note is string && data.note.size() <= 240 &&
+        data.status is string && (data.status == 'unread' || data.status == 'saved' || data.status == 'dismissed') &&
+        data.createdAtMs is number && data.createdAtMs > 0;
+    }
+
+    function isValidFriendActivity(data) {
+      return data.keys().hasAll([
+          'uid',
+          'handle',
+          'displayName',
+          'visibleToUids',
+          'actionType',
+          'mediaId',
+          'mediaType',
+          'title',
+          'posterPath',
+          'rating',
+          'createdAtMs'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'handle',
+          'displayName',
+          'visibleToUids',
+          'actionType',
+          'mediaId',
+          'mediaType',
+          'title',
+          'posterPath',
+          'rating',
+          'createdAtMs'
+        ]) &&
+        data.uid is string && isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.handle is string && data.handle.size() >= 3 && data.handle.size() <= 24 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.visibleToUids is list && data.visibleToUids.size() >= 1 && data.visibleToUids.size() <= 100 && data.visibleToUids[0] is string &&
+        data.actionType is string && (data.actionType == 'watched_movie' || data.actionType == 'completed_season' || data.actionType == 'added_watchlist' || data.actionType == 'rated') &&
+        data.mediaId is number && data.mediaId > 0 &&
+        data.mediaType is string && (data.mediaType == 'movie' || data.mediaType == 'tv') &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 220 &&
+        data.posterPath is string && data.posterPath.size() <= 300 &&
+        data.rating is number && data.rating >= 0 && data.rating <= 10 &&
+        data.createdAtMs is number && data.createdAtMs > 0;
+    }
+
+    function isValidMatchSession(data) {
+      return data.keys().hasAll([
+          'sessionCode',
+          'hostUid',
+          'hostName',
+          'region',
+          'mood',
+          'providerIds',
+          'deckItems',
+          'participants',
+          'participantIds',
+          'votes',
+          'matchedMediaKeys',
+          'status',
+          'expiresAtMs',
+          'createdAtMs',
+          'updatedAtMs'
+        ]) &&
+        data.keys().hasOnly([
+          'sessionCode',
+          'hostUid',
+          'hostName',
+          'region',
+          'mood',
+          'providerIds',
+          'deckItems',
+          'participants',
+          'participantIds',
+          'votes',
+          'matchedMediaKeys',
+          'status',
+          'expiresAtMs',
+          'createdAtMs',
+          'updatedAtMs'
+        ]) &&
+        isValidMatchCode(data.sessionCode) &&
+        data.hostUid is string && isValidId(data.hostUid) &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+        data.region is string && data.region.size() >= 2 && data.region.size() <= 5 &&
+        data.mood is string && data.mood.size() >= 1 && data.mood.size() <= 32 &&
+        data.providerIds is list && data.providerIds.size() <= 20 &&
+        data.deckItems is list && data.deckItems.size() >= 1 && data.deckItems.size() <= 25 &&
+        data.participants is map &&
+        data.participantIds is list && data.participantIds.size() >= 1 && data.participantIds.size() <= 6 && data.participantIds[0] is string &&
+        data.votes is map &&
+        data.matchedMediaKeys is list && data.matchedMediaKeys.size() <= 25 &&
+        data.status is string && (data.status == 'active' || data.status == 'closed') &&
+        data.expiresAtMs is number && data.expiresAtMs > 0 &&
+        data.createdAtMs is number && data.createdAtMs > 0 &&
+        data.updatedAtMs is number && data.updatedAtMs > 0;
+    }
+
+    // 9. Public Handle Profiles (/publicProfiles/{userId}) — Zero PII, searchable by @handle
+    match /publicProfiles/{userId} {
+      allow get: if isNonAnonymousUser() && isValidId(userId);
+      allow list: if isNonAnonymousUser() && existing().handleLower is string;
+      allow create, update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidPublicProfile(incoming()) &&
+        incoming().uid == userId;
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 10. Friend Requests (/friendRequests/{requestId})
+    match /friendRequests/{requestId} {
+      allow get: if isNonAnonymousUser() && isValidId(requestId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isNonAnonymousUser() &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow create: if isNonAnonymousUser() &&
+        isValidId(requestId) &&
+        isValidFriendRequest(incoming()) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending';
+      allow update: if isNonAnonymousUser() &&
+        isValidId(requestId) &&
+        isValidFriendRequest(incoming()) &&
+        existing().toUid == request.auth.uid &&
+        existing().status == 'pending' &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().createdAtMs == existing().createdAtMs &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAtMs']);
+      allow delete: if isNonAnonymousUser() && isValidId(requestId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // 11. Mutual Friendships (/friendships/{pairId})
+    match /friendships/{pairId} {
+      allow get: if isNonAnonymousUser() && isValidId(pairId) &&
+        request.auth.uid in existing().users;
+      allow list: if isNonAnonymousUser() &&
+        request.auth.uid in existing().users;
+      allow create: if isNonAnonymousUser() &&
+        isValidId(pairId) &&
+        isValidFriendship(incoming()) &&
+        request.auth.uid in incoming().users;
+      allow update: if false;
+      allow delete: if isNonAnonymousUser() && isValidId(pairId) &&
+        request.auth.uid in existing().users;
+    }
+
+    // 12. Direct Friend Recommendations (/recommendations/{recId})
+    match /recommendations/{recId} {
+      allow get: if isNonAnonymousUser() && isValidId(recId) &&
+        (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+      allow list: if isNonAnonymousUser() &&
+        (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+      allow create: if isNonAnonymousUser() &&
+        isValidId(recId) &&
+        isValidRecommendation(incoming()) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'unread' &&
+        exists(/databases/$(database)/documents/friendships/$(incoming().pairId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/friendships/$(incoming().pairId)).data.users &&
+        incoming().toUid in get(/databases/$(database)/documents/friendships/$(incoming().pairId)).data.users;
+      allow update: if isNonAnonymousUser() &&
+        isValidId(recId) &&
+        isValidRecommendation(incoming()) &&
+        existing().toUid == request.auth.uid &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().pairId == existing().pairId &&
+        incoming().mediaId == existing().mediaId &&
+        incoming().createdAtMs == existing().createdAtMs &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isNonAnonymousUser() && isValidId(recId) &&
+        (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+    }
+
+    // 13. Friend Activity Feed (/friendActivities/{activityId})
+    match /friendActivities/{activityId} {
+      allow get: if isNonAnonymousUser() && isValidId(activityId) &&
+        (existing().uid == request.auth.uid || request.auth.uid in existing().visibleToUids);
+      allow list: if isNonAnonymousUser() &&
+        (existing().uid == request.auth.uid || request.auth.uid in existing().visibleToUids);
+      allow create: if isNonAnonymousUser() &&
+        isValidId(activityId) &&
+        isValidFriendActivity(incoming()) &&
+        incoming().uid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isNonAnonymousUser() && isValidId(activityId) &&
+        existing().uid == request.auth.uid;
+    }
+
+    // 14. Realtime Match Night Sessions (/matchSessions/{sessionCode})
+    match /matchSessions/{sessionCode} {
+      allow get: if isNonAnonymousUser() && isValidMatchCode(sessionCode);
+      allow list: if false;
+      allow create: if isNonAnonymousUser() &&
+        isValidMatchCode(sessionCode) &&
+        isValidMatchSession(incoming()) &&
+        incoming().sessionCode == sessionCode &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().status == 'active';
+      allow update: if isNonAnonymousUser() &&
+        isValidMatchCode(sessionCode) &&
+        isValidMatchSession(incoming()) &&
+        existing().status == 'active' &&
+        incoming().sessionCode == existing().sessionCode &&
+        incoming().hostUid == existing().hostUid &&
+        incoming().createdAtMs == existing().createdAtMs &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'participants',
+          'participantIds',
+          'votes',
+          'matchedMediaKeys',
+          'status',
+          'updatedAtMs'
+        ]);
+      allow delete: if isNonAnonymousUser() && isValidMatchCode(sessionCode) &&
+        existing().hostUid == request.auth.uid;
+    }
   }
 }

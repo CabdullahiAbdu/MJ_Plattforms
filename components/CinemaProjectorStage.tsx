@@ -44,15 +44,15 @@ export const CinemaProjectorStage: React.FC<CinemaProjectorStageProps> = ({ tmdb
 
   return (
     <div
-      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-zinc-950"
+      className="fixed inset-0 z-0 pointer-events-none overflow-hidden bg-black"
       style={{ transform: 'translate3d(0,0,0)' }}
     >
-      {/* Lightweight Static Radial Ambient Base */}
+      {/* Subtle Theme-Aware Obsidian Ambient Wash */}
       <div
-        className="absolute inset-0 opacity-65"
+        className="absolute inset-0 opacity-60"
         style={{
           background:
-            'radial-gradient(circle at 25% 25%, rgba(99, 102, 241, 0.24) 0%, transparent 55%), radial-gradient(circle at 75% 70%, rgba(56, 189, 248, 0.18) 0%, transparent 60%)',
+            'radial-gradient(circle at 50% 18%, rgb(var(--accent-color) / 0.16) 0%, transparent 58%)',
         }}
       />
 

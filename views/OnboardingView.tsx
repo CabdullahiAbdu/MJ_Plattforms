@@ -5,7 +5,6 @@ import {
   Check,
   ChevronRight,
   ChevronLeft,
-  Sparkles,
   Globe,
   Tv,
   Film,
@@ -61,31 +60,36 @@ const THEMES = [
     id: 'indigo',
     nameDe: 'Kino Indigo',
     nameEn: 'Cinema Indigo',
-    descDe: 'Klassisch, tief & atmosphärisch',
-    descEn: 'Classic, deep & atmospheric',
     dot: 'bg-indigo-500',
-    ring: 'ring-indigo-500/50 border-indigo-500',
-    glow: 'from-indigo-500/25 via-indigo-500/5 to-transparent',
+    ring: 'border-indigo-400/70',
   },
   {
     id: 'crimson',
     nameDe: 'Premiere Rot',
     nameEn: 'Premiere Crimson',
-    descDe: 'Warmes Lichtspielhaus-Rot',
-    descEn: 'Warm theatre velvet',
-    dot: 'bg-rose-500',
-    ring: 'ring-rose-500/50 border-rose-500',
-    glow: 'from-rose-500/25 via-rose-500/5 to-transparent',
+    dot: 'bg-red-500',
+    ring: 'border-red-400/70',
+  },
+  {
+    id: 'gold',
+    nameDe: 'Oscar Gold',
+    nameEn: 'Oscar Gold',
+    dot: 'bg-amber-500',
+    ring: 'border-amber-400/70',
   },
   {
     id: 'emerald',
     nameDe: 'Studio Smaragd',
     nameEn: 'Studio Emerald',
-    descDe: 'Modern, kontrastreich & klar',
-    descEn: 'Modern, crisp & high-contrast',
     dot: 'bg-emerald-500',
-    ring: 'ring-emerald-500/50 border-emerald-500',
-    glow: 'from-emerald-500/25 via-emerald-500/5 to-transparent',
+    ring: 'border-emerald-400/70',
+  },
+  {
+    id: 'violet',
+    nameDe: 'Mitternacht Violett',
+    nameEn: 'Midnight Violet',
+    dot: 'bg-violet-500',
+    ring: 'border-violet-400/70',
   },
 ];
 
@@ -311,18 +315,15 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
         {/* STEP 0: Welcome */}
         {step === 0 && (
           <div className="w-full max-w-xl mx-auto text-center space-y-[clamp(1.25rem,3.5dvh,2rem)] animate-fade-in my-auto py-4">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 border border-white/15 text-[clamp(0.7rem,2vw,0.8rem)] font-semibold text-zinc-200 backdrop-blur-md">
-              <Sparkles size={14} className="text-accent" />
-              <span>
-                {userFirstName
-                  ? isDe
-                    ? `Willkommen, ${userFirstName}`
-                    : `Welcome, ${userFirstName}`
-                  : isDe
-                  ? 'Persönliche Einrichtung'
-                  : 'Personal Setup'}
-              </span>
-            </div>
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-accent">
+              {userFirstName
+                ? isDe
+                  ? `Willkommen, ${userFirstName}`
+                  : `Welcome, ${userFirstName}`
+                : isDe
+                ? 'Persönliche Einrichtung'
+                : 'Personal Setup'}
+            </p>
 
             <div className="space-y-3">
               <h1
@@ -388,7 +389,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
           <div className="w-full space-y-5 animate-fade-in my-auto">
             <div className="space-y-1">
               <span className="text-[clamp(0.68rem,1.9vw,0.75rem)] font-bold uppercase tracking-widest text-accent">
-                {isDe ? 'Schritt 1 von 4' : 'Step 1 of 4'}
+                {isDe ? 'Schritt 2 von 5' : 'Step 2 of 5'}
               </span>
               <h2
                 style={{ fontSize: 'clamp(1.45rem, 4.8vw, 2.5rem)' }}
@@ -487,7 +488,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div className="space-y-1">
                 <span className="text-[clamp(0.68rem,1.9vw,0.75rem)] font-bold uppercase tracking-widest text-accent">
-                  {isDe ? 'Schritt 2 von 4' : 'Step 2 of 4'}
+                  {isDe ? 'Schritt 3 von 5' : 'Step 3 of 5'}
                 </span>
                 <h2
                   style={{ fontSize: 'clamp(1.45rem, 4.8vw, 2.5rem)' }}
@@ -581,7 +582,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
               <div className="space-y-1">
                 <span className="text-[clamp(0.68rem,1.9vw,0.75rem)] font-bold uppercase tracking-widest text-accent">
-                  {isDe ? 'Schritt 3 von 4' : 'Step 3 of 4'}
+                  {isDe ? 'Schritt 4 von 5' : 'Step 4 of 5'}
                 </span>
                 <h2
                   style={{ fontSize: 'clamp(1.45rem, 4.8vw, 2.5rem)' }}
@@ -638,7 +639,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
           <div className="w-full space-y-5 animate-fade-in my-auto">
             <div className="space-y-1">
               <span className="text-[clamp(0.68rem,1.9vw,0.75rem)] font-bold uppercase tracking-widest text-accent">
-                {isDe ? 'Schritt 4 von 4' : 'Step 4 of 4'}
+                {isDe ? 'Schritt 5 von 5' : 'Step 5 of 5'}
               </span>
               <h2
                 style={{ fontSize: 'clamp(1.45rem, 4.8vw, 2.5rem)' }}
@@ -653,13 +654,13 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
               </p>
             </div>
 
-            {/* Theme Selection */}
+            {/* All 5 Accent Themes (in sync with Settings) */}
             <div className="space-y-2">
               <label className="text-[clamp(0.68rem,1.9vw,0.75rem)] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
                 <Palette size={14} />
                 <span>{isDe ? 'Farbakzent' : 'Accent Theme'}</span>
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
                 {THEMES.map((t) => {
                   const active = selectedTheme === t.id;
                   return (
@@ -667,24 +668,18 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
                       key={t.id}
                       type="button"
                       onClick={() => setSelectedTheme(t.id)}
-                      className={`relative overflow-hidden p-3.5 rounded-2xl border text-left transition-all ${
+                      className={`p-3 rounded-2xl border text-left transition-colors cursor-pointer ${
                         active
-                          ? `bg-zinc-900 ${t.ring} ring-2 shadow-xl`
-                          : 'bg-zinc-900/70 border-white/10 hover:bg-zinc-800/80'
+                          ? `bg-white/[0.1] ${t.ring}`
+                          : 'bg-[#0E0E11] border-white/[0.08] hover:border-white/20'
                       }`}
                     >
-                      <div
-                        className={`absolute inset-0 bg-gradient-to-br ${t.glow} pointer-events-none`}
-                      />
-                      <div className="relative z-10 flex items-center justify-between mb-1.5">
-                        <span className={`w-4 h-4 rounded-full ${t.dot} shadow-md`} />
-                        {active && <Check size={15} className="text-white" strokeWidth={3} />}
+                      <div className="flex items-center justify-between mb-2">
+                        <span className={`w-4 h-4 rounded-full ${t.dot}`} />
+                        {active && <Check size={14} className="text-white" strokeWidth={3} />}
                       </div>
-                      <div className="relative z-10 text-[clamp(0.8rem,2.2vw,0.9rem)] font-bold text-white">
+                      <div className="text-xs font-semibold text-white truncate">
                         {isDe ? t.nameDe : t.nameEn}
-                      </div>
-                      <div className="relative z-10 text-[clamp(0.7rem,1.9vw,0.78rem)] text-zinc-400 mt-0.5">
-                        {isDe ? t.descDe : t.descEn}
                       </div>
                     </button>
                   );
@@ -692,99 +687,108 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
               </div>
             </div>
 
-            {/* Playback Toggles */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
+            {/* Unified Apple-Style Settings Switches */}
+            <div className="rounded-2xl bg-[#0E0E11] border border-white/[0.08] divide-y divide-white/[0.08]">
               <button
                 type="button"
+                role="switch"
+                aria-checked={autoplayChoice}
                 onClick={() => setAutoplayChoice((v) => !v)}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2.5 ${
-                  autoplayChoice
-                    ? 'bg-white/15 border-white/30 text-white'
-                    : 'bg-zinc-900/70 border-white/10 text-zinc-400'
-                }`}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.03] transition-colors cursor-pointer"
               >
-                <div className="flex items-center justify-between w-full">
-                  <Zap size={17} className={autoplayChoice ? 'text-amber-400' : 'text-zinc-500'} />
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      autoplayChoice ? 'bg-emerald-400 text-black' : 'bg-white/10 text-zinc-400'
-                    }`}
-                  >
-                    {autoplayChoice ? (isDe ? 'Aktiv' : 'On') : isDe ? 'Aus' : 'Off'}
-                  </span>
-                </div>
-                <div>
-                  <div className="text-[clamp(0.78rem,2.2vw,0.875rem)] font-bold text-white">
-                    {isDe ? 'Trailer-Autoplay' : 'Trailer Autoplay'}
+                <div className="flex items-center gap-3 min-w-0">
+                  <Zap size={17} className="text-zinc-300 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white">
+                      {isDe ? 'Trailer-Autoplay' : 'Trailer Autoplay'}
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      {isDe
+                        ? 'Spielt Trailer auf Detailseiten automatisch ab.'
+                        : 'Automatically plays trailers on detail pages.'}
+                    </p>
                   </div>
-                  <p className="text-[clamp(0.68rem,1.9vw,0.75rem)] text-zinc-400 mt-0.5">
-                    {isDe
-                      ? 'Spielt Trailer auf Detailseiten automatisch ab.'
-                      : 'Automatically plays trailers on detail pages.'}
-                  </p>
                 </div>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                    autoplayChoice ? 'bg-accent' : 'bg-zinc-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                      autoplayChoice ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
               </button>
 
               <button
                 type="button"
+                role="switch"
+                aria-checked={dataSaverChoice}
                 onClick={() => setDataSaverChoice((v) => !v)}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2.5 ${
-                  dataSaverChoice
-                    ? 'bg-white/15 border-white/30 text-white'
-                    : 'bg-zinc-900/70 border-white/10 text-zinc-400'
-                }`}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.03] transition-colors cursor-pointer"
               >
-                <div className="flex items-center justify-between w-full">
-                  <Wifi size={17} className={dataSaverChoice ? 'text-sky-400' : 'text-zinc-500'} />
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      dataSaverChoice ? 'bg-emerald-400 text-black' : 'bg-white/10 text-zinc-400'
-                    }`}
-                  >
-                    {dataSaverChoice ? (isDe ? 'Aktiv' : 'On') : isDe ? 'Aus' : 'Off'}
-                  </span>
-                </div>
-                <div>
-                  <div className="text-[clamp(0.78rem,2.2vw,0.875rem)] font-bold text-white">
-                    {isDe ? 'Datensparmodus' : 'Data Saver'}
+                <div className="flex items-center gap-3 min-w-0">
+                  <Wifi size={17} className="text-zinc-300 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white">
+                      {isDe ? 'Datensparmodus' : 'Data Saver'}
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      {isDe
+                        ? 'Komprimiert Poster & Hintergründe für mobiles Netz.'
+                        : 'Loads lighter images on cellular connections.'}
+                    </p>
                   </div>
-                  <p className="text-[clamp(0.68rem,1.9vw,0.75rem)] text-zinc-400 mt-0.5">
-                    {isDe
-                      ? 'Komprimiert Poster & Hintergründe für mobiles Netz.'
-                      : 'Loads lighter images on cellular connections.'}
-                  </p>
                 </div>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                    dataSaverChoice ? 'bg-accent' : 'bg-zinc-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                      dataSaverChoice ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
               </button>
 
               <button
                 type="button"
+                role="switch"
+                aria-checked={adultChoice}
                 onClick={() => setAdultChoice((v) => !v)}
-                className={`p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2.5 ${
-                  adultChoice
-                    ? 'bg-white/15 border-white/30 text-white'
-                    : 'bg-zinc-900/70 border-white/10 text-zinc-400'
-                }`}
+                className="w-full px-4 py-3.5 flex items-center justify-between gap-4 text-left hover:bg-white/[0.03] transition-colors cursor-pointer"
               >
-                <div className="flex items-center justify-between w-full">
-                  <Shield size={17} className={adultChoice ? 'text-rose-400' : 'text-zinc-500'} />
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                      adultChoice ? 'bg-rose-500 text-white' : 'bg-white/10 text-zinc-400'
-                    }`}
-                  >
-                    {adultChoice ? '18+' : isDe ? 'Aus' : 'Off'}
-                  </span>
-                </div>
-                <div>
-                  <div className="text-[clamp(0.78rem,2.2vw,0.875rem)] font-bold text-white">
-                    {isDe ? 'FSK-18 Inhalte' : 'Adult Titles'}
+                <div className="flex items-center gap-3 min-w-0">
+                  <Shield size={17} className="text-zinc-300 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-semibold text-white">
+                      {isDe ? 'FSK-18 Inhalte' : 'Adult Titles'}
+                    </div>
+                    <p className="text-xs text-zinc-400 mt-0.5">
+                      {isDe
+                        ? 'Inhalte für Erwachsene in der Suche einbeziehen.'
+                        : 'Include adult-rated titles in search results.'}
+                    </p>
                   </div>
-                  <p className="text-[clamp(0.68rem,1.9vw,0.75rem)] text-zinc-400 mt-0.5">
-                    {isDe
-                      ? 'Inhalte für Erwachsene in der Suche einbeziehen.'
-                      : 'Include adult-rated titles in search results.'}
-                  </p>
                 </div>
+                <span
+                  aria-hidden="true"
+                  className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 ${
+                    adultChoice ? 'bg-accent' : 'bg-zinc-700'
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+                      adultChoice ? 'translate-x-6' : 'translate-x-1'
+                    }`}
+                  />
+                </span>
               </button>
             </div>
           </div>
@@ -815,7 +819,7 @@ export const OnboardingView: React.FC<OnboardingViewProps> = ({
         <button
           type="button"
           onClick={handleNext}
-          className="inline-flex items-center gap-2 px-6 sm:px-7 py-3 sm:py-3.5 rounded-full bg-white text-black hover:bg-zinc-100 font-bold text-[clamp(0.75rem,2.1vw,0.875rem)] shadow-[0_0_35px_-5px_rgba(255,255,255,0.5)] active:scale-[0.98] transition-all ml-auto"
+          className="inline-flex items-center gap-2 min-h-[46px] px-6 sm:px-7 py-3 rounded-full bg-white text-black hover:bg-zinc-200 font-semibold text-sm active:scale-[0.98] transition-colors ml-auto cursor-pointer"
         >
           <span>
             {step === 0

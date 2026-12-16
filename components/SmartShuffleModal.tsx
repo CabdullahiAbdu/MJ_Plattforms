@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { MediaItem, WatchProviderCountryData, AppView, resolveMediaType } from '../types';
 import { TmdbService } from '../services/tmdb';
 import { haptics } from '../services/haptics';
-import { Shuffle, Sparkles, Star, Play, Plus, Check, X, Tv, Film } from 'lucide-react';
+import { Shuffle, Star, Play, Plus, Check, X, Tv, Film } from 'lucide-react';
 
 interface SmartShuffleModalProps {
   isOpen: boolean;
@@ -64,6 +64,18 @@ export const SmartShuffleModal: React.FC<SmartShuffleModalProps> = ({
   }, [isOpen]);
 
   useEffect(() => {
+    if (!isOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isOpen, onClose]);
+
+  useEffect(() => {
     if (!currentPick) return;
     let cancelled = false;
     const type = resolveMediaType(currentPick) === 'tv' ? 'tv' : 'movie';
@@ -84,7 +96,8 @@ export const SmartShuffleModal: React.FC<SmartShuffleModalProps> = ({
 
   if (!isOpen || !currentPick) return null;
 
-  const title = currentPick.title || currentPick.name || 'Geheimtipp';
+  const isDe = tmdb.getLanguage().toLowerCase().startsWith('de');
+  const title = currentPick.title || currentPick.name || (isDe ? 'Filmtipp' : 'Pick');
   const year = (currentPick.release_date || currentPick.first_air_date || '').split('-')[0];
   const isInWatchlist = watchlist.some((w) => w.id === currentPick.id);
   const mediaKind = resolveMediaType(currentPick) === 'tv' ? 'tv' : 'movie';
@@ -102,38 +115,36 @@ export const SmartShuffleModal: React.FC<SmartShuffleModalProps> = ({
       }}
     >
       <div
-        className={`relative w-full max-w-md rounded-[2.25rem] bg-[#121218] border border-white/15 overflow-hidden shadow-[0_25px_90px_rgba(0,0,0,0.9)] transition-all duration-300 ${
+        className={`relative w-full max-w-md rounded-[2rem] bg-[#111114] border border-white/12 overflow-hidden shadow-[0_25px_90px_rgba(0,0,0,0.9)] transition-all duration-300 ${
           isSpinning ? 'scale-95 opacity-60 blur-[2px]' : 'scale-100 opacity-100 blur-0'
         }`}
         onClick={(e) => e.stopPropagation()}
       >
         <div className="relative aspect-[16/10] w-full bg-zinc-900">
           {backdrop && <img src={backdrop} alt={title} className="w-full h-full object-cover" />}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#121218] via-[#121218]/40 to-black/30" />
-
-          <div className="absolute top-4 left-4 inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-500 text-black text-[10px] font-black uppercase tracking-widest shadow-lg">
-            <Sparkles size={12} /> Überrasch mich
-          </div>
+          <div className="absolute inset-0 bg-gradient-to-t from-[#111114] via-[#111114]/40 to-black/30" />
 
           <button
+            type="button"
             onClick={() => {
               haptics.light();
               onClose();
             }}
-            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-90 transition-transform"
+            aria-label={isDe ? 'Schließen' : 'Close'}
+            className="absolute top-3.5 right-3.5 w-11 h-11 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white active:scale-90 transition-transform cursor-pointer"
           >
             <X size={18} />
           </button>
 
           <div className="absolute bottom-3 left-5 right-5">
-            <div className="flex items-center gap-2 text-xs font-bold text-zinc-300 mb-1">
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 text-white text-[10px] font-black uppercase">
+            <div className="flex items-center gap-2 text-xs font-semibold text-zinc-300 mb-1 tabular-nums">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 text-white text-[10px] font-bold">
                 {mediaKind === 'tv' ? <Tv size={11} /> : <Film size={11} />}
-                {mediaKind === 'tv' ? 'Serie' : 'Film'}
+                {mediaKind === 'tv' ? (isDe ? 'Serie' : 'Series') : isDe ? 'Film' : 'Movie'}
               </span>
               {year && <span>{year}</span>}
               {Number(currentPick.vote_average) > 0 ? (
-                <span className="inline-flex items-center gap-1 text-amber-400 font-black">
+                <span className="inline-flex items-center gap-1 text-amber-400 font-bold">
                   <Star size={12} className="fill-amber-400" />
                   {Number(currentPick.vote_average).toFixed(1)}
                 </span>
@@ -150,8 +161,8 @@ export const SmartShuffleModal: React.FC<SmartShuffleModalProps> = ({
 
           {flatrate.length > 0 && (
             <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white/[0.04] border border-white/10 overflow-x-auto no-scrollbar">
-              <span className="text-[10px] font-black uppercase tracking-wider text-emerald-400 shrink-0 px-1.5">
-                Im Abo:
+              <span className="text-[11px] font-semibold text-emerald-400 shrink-0 px-1.5">
+                {isDe ? 'Im Abo:' : 'Stream:'}
               </span>
               {flatrate.slice(0, 5).map((p) => (
                 <div key={p.provider_id} className="flex items-center gap-1.5 shrink-0">
@@ -168,6 +179,7 @@ export const SmartShuffleModal: React.FC<SmartShuffleModalProps> = ({
 
           <div className="flex items-center gap-2.5 pt-1">
             <button
+              type="button"
               onClick={() => {
                 haptics.medium();
                 const target = currentPick;
@@ -178,31 +190,35 @@ export const SmartShuffleModal: React.FC<SmartShuffleModalProps> = ({
                   seedItem: target,
                 });
               }}
-              className="flex-1 flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-white text-black font-black text-xs uppercase tracking-wider active:scale-95 transition-transform"
+              className="flex-1 flex items-center justify-center gap-2 h-12 rounded-2xl bg-white hover:bg-zinc-200 text-black font-bold text-xs active:scale-95 transition-all cursor-pointer"
             >
-              <Play size={16} className="fill-black" /> Jetzt ansehen
+              <Play size={15} className="fill-black" /> {isDe ? 'Details ansehen' : 'View Details'}
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 haptics.medium();
                 onToggleWatchlist(currentPick);
               }}
-              className={`w-12 h-12 rounded-2xl border flex items-center justify-center active:scale-90 transition-all ${
+              className={`w-12 h-12 rounded-2xl border flex items-center justify-center active:scale-90 transition-all cursor-pointer ${
                 isInWatchlist
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-400'
-                  : 'bg-white/5 border-white/15 text-white'
+                  ? 'bg-accent/20 border-accent/50 text-accent'
+                  : 'bg-white/[0.06] border-white/12 text-white hover:bg-white/[0.12]'
               }`}
+              aria-label={isInWatchlist ? (isDe ? 'Aus Watchlist entfernen' : 'Remove from watchlist') : (isDe ? 'Zur Watchlist hinzufügen' : 'Add to watchlist')}
               title="Watchlist"
             >
               {isInWatchlist ? <Check size={18} /> : <Plus size={18} />}
             </button>
 
             <button
+              type="button"
               onClick={pickRandomUnseen}
-              className="flex items-center justify-center gap-1.5 px-4 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-amber-400 font-black text-xs uppercase tracking-wider active:scale-90 transition-transform"
+              aria-label={isDe ? 'Neuer Vorschlag' : 'New suggestion'}
+              className="flex items-center justify-center gap-1.5 px-4 h-12 rounded-2xl bg-white/[0.08] hover:bg-white/[0.14] border border-white/12 text-white font-semibold text-xs active:scale-90 transition-all cursor-pointer"
             >
-              <Shuffle size={16} /> Neu
+              <Shuffle size={15} className="text-accent" /> {isDe ? 'Neu' : 'Next'}
             </button>
           </div>
         </div>

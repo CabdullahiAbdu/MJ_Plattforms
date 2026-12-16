@@ -11,7 +11,7 @@ import {
 } from '../types';
 import { HeroItem } from '../components/HeroItem';
 import { CinematicRow } from '../components/CinematicRow';
-import { ChevronLeft, Sparkles, ArrowRight, RefreshCw, Plus, Play, Tv } from '../components/Icons';
+import { ChevronLeft, ArrowRight, RefreshCw, Plus, Play } from '../components/Icons';
 import { Shuffle } from 'lucide-react';
 import { TetrisGrid } from '../components/TetrisGrid';
 import { RecommendationEngine } from '../services/recommendationEngine';
@@ -73,7 +73,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollTop = useRef(0);
 
-  // Apple TV+ Elastic Hero Overscroll & Progressive Sticky Header (60fps TV-optimized)
+  // Elastic Hero Overscroll & Progressive Sticky Header (60fps)
   useEffect(() => {
     const mainEl = scrollRef.current?.closest('main');
     if (!mainEl) return;
@@ -84,8 +84,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       const shouldShowSticky = y > 260;
       setShowStickyTopBar((prev) => (prev === shouldShowSticky ? prev : shouldShowSticky));
 
-      const isTv = document.documentElement.getAttribute('data-tv-mode') === 'true';
-      if (heroWrapRef.current && !isTv) {
+      if (heroWrapRef.current) {
         if (y < 0) {
           const scale = 1 + Math.min(0.18, Math.abs(y) / 420);
           heroWrapRef.current.style.transform = `scale(${scale.toFixed(4)})`;
@@ -100,28 +99,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
     return () => mainEl.removeEventListener('scroll', onMainScroll);
   }, []);
 
-  // Smart TV & VIDAA OS Remote: Blue Color Button opens Smart Shuffle, Back closes Smart Shuffle or Extended Grid
+  // Keyboard Escape closes Smart Shuffle or Extended Grid
   useEffect(() => {
     const onOpenShuffle = () => {
       haptics.medium();
       setIsSmartShuffleOpen(true);
     };
-    const onTvBack = (e: Event) => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
       if (isSmartShuffleOpen) {
-        e.preventDefault();
         setIsSmartShuffleOpen(false);
         return;
       }
       if (extendedCategory) {
-        e.preventDefault();
         setExtendedCategory(null);
       }
     };
     window.addEventListener('mj:open-smart-shuffle', onOpenShuffle);
-    window.addEventListener('mj:tv-back', onTvBack);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       window.removeEventListener('mj:open-smart-shuffle', onOpenShuffle);
-      window.removeEventListener('mj:tv-back', onTvBack);
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [isSmartShuffleOpen, extendedCategory]);
 
@@ -355,7 +353,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           <button
             type="button"
             onClick={() => setExtendedCategory(null)}
-            className="min-w-[42px] min-h-[42px] flex items-center justify-center bg-white/10 rounded-full hover:bg-white/20 transition-all active:scale-95 group"
+            aria-label={languageCode.startsWith('de') ? 'Zurück' : 'Back'}
+            className="min-w-[44px] min-h-[44px] flex items-center justify-center bg-white/10 rounded-full hover:bg-white/20 transition-colors active:scale-95 group cursor-pointer"
           >
             <ChevronLeft size={20} className="text-zinc-300 group-hover:text-white" />
           </button>
@@ -368,7 +367,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         {extendedCategory.hasMore && (
           <div id="extended-sentinel" className="h-28 flex items-center justify-center mt-6">
-            <div className="w-7 h-7 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+            <div className="w-7 h-7 border-2 border-white/75 border-t-transparent rounded-full animate-spin" />
           </div>
         )}
       </div>
@@ -391,24 +390,28 @@ export const HomeView: React.FC<HomeViewProps> = ({
       data-scroll-container="home-view"
       className="min-h-full bg-transparent relative"
     >
-      {/* Progressive Blurred Sticky Top Bar (Feature #4: Apple TV+ Sticky Header) */}
+      {/* Mobile-Only Progressive Blurred Sticky Top Bar (Desktop uses DesktopTopNav exclusively) */}
       <div
         style={{
           paddingTop: 'max(0.5rem, env(safe-area-inset-top, 0px))',
         }}
-        className={`fixed top-0 left-0 right-0 z-40 px-[var(--fluid-page-px)] pb-2.5 bg-black/75 backdrop-blur-2xl border-b border-white/10 transition-all duration-300 flex items-center justify-between ${
+        className={`md:hidden fixed top-0 left-0 right-0 z-40 px-[var(--fluid-page-px)] pb-2.5 bg-black/82 backdrop-blur-2xl border-b border-white/[0.08] transition-[opacity,transform] duration-250 flex items-center justify-between ${
           showStickyTopBar
             ? 'opacity-100 translate-y-0 pointer-events-auto'
             : 'opacity-0 -translate-y-4 pointer-events-none'
         }`}
       >
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-black tracking-widest uppercase text-white">MOVIES</span>
-          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-white/10 text-zinc-300">
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="font-display text-sm font-bold tracking-tight text-white truncate">
+            {languageCode.startsWith('de') ? 'Entdecken' : 'Discover'}
+          </span>
+          <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-white/[0.08] text-zinc-300 truncate">
             {activeFilterProviderObj
               ? activeFilterProviderObj.provider_name
               : activeProviderFilter === 'my_subs'
-              ? 'Meine Abos'
+              ? languageCode.startsWith('de')
+                ? 'Meine Abos'
+                : 'My Services'
               : regionCode}
           </span>
         </div>
@@ -418,9 +421,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
             haptics.medium();
             setIsSmartShuffleOpen(true);
           }}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-amber-500 text-black font-black text-[11px] uppercase tracking-wider active:scale-95 transition-transform shadow-lg shadow-amber-500/20"
+          className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-full bg-white/[0.1] hover:bg-white/[0.18] border border-white/15 text-white font-semibold text-xs active:scale-95 transition-colors cursor-pointer shrink-0"
         >
-          <Shuffle size={12} /> Überrasch mich
+          <Shuffle size={13} />
+          <span>{languageCode.startsWith('de') ? 'Zufall' : 'Shuffle'}</span>
         </button>
       </div>
 
@@ -477,22 +481,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
       {/* FRAMELESS STREAMING PROVIDERS + SMART SHUFFLE BELOW HERO */}
       {displayedProviders.length > 0 && (
-        <div className="px-[var(--fluid-page-px)] pt-1 pb-1.5 md:pb-3 z-20 relative">
-          <div
-            data-tv-row="true"
-            className="w-full max-w-[2200px] mx-auto flex items-center gap-3 sm:gap-3.5 overflow-x-auto no-scrollbar ios-touch-rail py-1"
-          >
-            {/* Feature #8: Netflix "Überrasch mich" Smart Shuffle Button */}
+        <div className="px-[var(--fluid-page-px)] pt-1.5 pb-1.5 md:pb-3 z-20 relative">
+          <div className="w-full max-w-[2200px] mx-auto flex items-center gap-3 sm:gap-3.5 overflow-x-auto no-scrollbar ios-touch-rail py-1">
+            {/* Harmonized Obsidian Glass Shuffle Button */}
             <button
               type="button"
               onClick={() => {
                 haptics.medium();
                 setIsSmartShuffleOpen(true);
               }}
-              className="min-h-[36px] px-3.5 py-1.5 rounded-full bg-gradient-to-r from-amber-500 to-orange-500 text-black font-black text-xs tracking-tight flex items-center gap-1.5 shrink-0 shadow-[0_0_20px_rgba(245,158,11,0.35)] active:scale-95 transition-transform"
+              className="min-h-[40px] px-3.5 py-1.5 rounded-full bg-white/[0.08] hover:bg-white/[0.15] border border-white/15 text-white font-semibold text-xs tracking-tight flex items-center gap-1.5 shrink-0 active:scale-95 transition-colors cursor-pointer"
             >
-              <Shuffle size={13} />
-              <span>Überrasch mich</span>
+              <Shuffle size={13} className="text-accent" />
+              <span>{languageCode.startsWith('de') ? 'Überrasch mich' : 'Surprise Me'}</span>
             </button>
 
             <div className="h-4 w-px bg-white/10 shrink-0" />
@@ -503,15 +504,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 haptics.selection();
                 setActiveProviderFilter('all');
               }}
-              className={`min-h-[44px] px-1.5 flex items-center justify-center relative text-xs sm:text-[13px] tracking-tight transition-all duration-200 whitespace-nowrap shrink-0 ${
+              className={`min-h-[44px] px-1.5 flex items-center justify-center relative text-xs sm:text-[13px] tracking-tight transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeProviderFilter === 'all'
-                  ? 'text-white font-bold drop-shadow-[0_0_12px_rgba(255,255,255,0.55)]'
-                  : 'text-zinc-500 hover:text-zinc-300 font-semibold'
+                  ? 'text-white font-semibold'
+                  : 'text-zinc-500 hover:text-zinc-300 font-medium'
               }`}
             >
-              <span>Alle</span>
+              <span>{languageCode.startsWith('de') ? 'Alle' : 'All'}</span>
               {activeProviderFilter === 'all' && (
-                <span className="absolute bottom-1.5 left-1.5 right-1.5 h-[2px] rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)]" />
+                <span className="absolute bottom-1.5 left-1.5 right-1.5 h-[2px] rounded-full bg-white" />
               )}
             </button>
 
@@ -524,15 +525,15 @@ export const HomeView: React.FC<HomeViewProps> = ({
                     activeProviderFilter === 'my_subs' ? 'all' : 'my_subs'
                   );
                 }}
-                className={`min-h-[44px] px-1.5 flex items-center justify-center relative text-xs sm:text-[13px] tracking-tight transition-all duration-200 whitespace-nowrap shrink-0 ${
+                className={`min-h-[44px] px-1.5 flex items-center justify-center relative text-xs sm:text-[13px] tracking-tight transition-colors duration-200 whitespace-nowrap shrink-0 cursor-pointer ${
                   activeProviderFilter === 'my_subs'
-                    ? 'text-white font-bold drop-shadow-[0_0_12px_rgba(255,255,255,0.55)]'
-                    : 'text-zinc-500 hover:text-zinc-300 font-semibold'
+                    ? 'text-white font-semibold'
+                    : 'text-zinc-500 hover:text-zinc-300 font-medium'
                 }`}
               >
-                <span>Meine Abos</span>
+                <span>{languageCode.startsWith('de') ? 'Meine Abos' : 'My Services'}</span>
                 {activeProviderFilter === 'my_subs' && (
-                  <span className="absolute bottom-1.5 left-1.5 right-1.5 h-[2px] rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.9)]" />
+                  <span className="absolute bottom-1.5 left-1.5 right-1.5 h-[2px] rounded-full bg-white" />
                 )}
               </button>
             )}
@@ -553,7 +554,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       haptics.selection();
                       setActiveProviderFilter(isSelected ? 'all' : provider.provider_id);
                     }}
-                    className="min-w-[44px] min-h-[44px] flex flex-col items-center justify-center relative group shrink-0 focus:outline-none"
+                    className="focusable-rounded min-w-[44px] min-h-[44px] flex flex-col items-center justify-center relative group shrink-0 cursor-pointer rounded-xl"
                   >
                     <img
                       src={tmdb.getImageUrl(provider.logo_path, 'w200')}
@@ -561,16 +562,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       referrerPolicy="no-referrer"
                       className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl object-cover transition-all duration-200 ${
                         isSelected
-                          ? 'opacity-100 scale-110 drop-shadow-[0_0_14px_rgba(255,255,255,0.65)]'
+                          ? 'opacity-100 scale-105 ring-2 ring-white/90'
                           : isActiveGroup
-                          ? 'opacity-90 scale-100 drop-shadow-[0_0_10px_rgba(255,255,255,0.35)] hover:opacity-100 hover:scale-105'
+                          ? 'opacity-90 hover:opacity-100 hover:scale-105'
                           : activeProviderFilter === 'all'
-                          ? 'opacity-75 hover:opacity-100 hover:scale-105 drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]'
+                          ? 'opacity-75 hover:opacity-100 hover:scale-105'
                           : 'opacity-35 hover:opacity-80 hover:scale-105'
                       }`}
                     />
                     {isSelected && (
-                      <span className="w-4 h-[2px] rounded-full bg-white shadow-[0_0_8px_rgba(255,255,255,0.95)] mt-1" />
+                      <span className="w-4 h-[2px] rounded-full bg-white mt-1" />
                     )}
                   </button>
                 );
@@ -579,9 +580,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
               <button
                 type="button"
                 onClick={() => navigate(AppView.SETTINGS)}
-                title="Streaming-Abos verwalten"
-                aria-label="Streaming-Abos verwalten"
-                className="min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-white transition-colors shrink-0"
+                title={languageCode.startsWith('de') ? 'Streaming-Abos verwalten' : 'Manage subscriptions'}
+                aria-label={languageCode.startsWith('de') ? 'Streaming-Abos verwalten' : 'Manage subscriptions'}
+                className="focusable-rounded min-w-[44px] min-h-[44px] flex items-center justify-center text-zinc-500 hover:text-white transition-colors shrink-0 cursor-pointer rounded-full"
               >
                 <Plus size={18} />
               </button>
@@ -604,10 +605,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 </h3>
               </div>
             </div>
-            <div
-              data-tv-row="true"
-              className="flex overflow-x-auto gap-[clamp(0.65rem,1.8vw,1rem)] px-[var(--fluid-page-px)] pb-3 pt-1 no-scrollbar ios-touch-rail ios-snap-rail"
-            >
+            <div className="flex overflow-x-auto gap-[clamp(0.65rem,1.8vw,1rem)] px-[var(--fluid-page-px)] pb-3 pt-1 no-scrollbar ios-touch-rail ios-snap-rail">
               {continueWatchingItems.map((item) => {
                 const epCount = watchedEpisodes[item.id]?.length || 0;
                 const mediaKind = resolveMediaType(item) === 'tv' ? 'tv' : 'movie';
@@ -616,7 +614,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   <div
                     key={`cw-${item.id}`}
                     tabIndex={0}
-                    data-tv-card="true"
                     onClick={(e) => {
                       haptics.light();
                       const r = e.currentTarget.getBoundingClientRect();
@@ -811,10 +808,9 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
         {/* FLUID SPOTLIGHT BREAK */}
         {spotlightItem && (
-          <div data-tv-row="true" className="px-[var(--fluid-page-px)] py-3 md:py-5">
+          <div className="px-[var(--fluid-page-px)] py-3 md:py-5">
             <div
               tabIndex={0}
-              data-tv-card="true"
               onClick={(e) => {
                 haptics.light();
                 const rect = e.currentTarget.getBoundingClientRect();
@@ -860,13 +856,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 style={{ padding: 'clamp(1.15rem, 3.2vw, 2.5rem)' }}
                 className="absolute bottom-0 left-0 w-full flex flex-col justify-end items-start h-full"
               >
-                <div className="flex items-center gap-2 text-zinc-300 text-[clamp(0.68rem,calc(0.62rem+0.15vw),0.78rem)] font-semibold tracking-wide mb-1.5">
-                  <Sparkles size={13} />
-                  <span>
-                    {languageCode.startsWith('de')
-                      ? 'Für deinen Geschmack empfohlen'
-                      : 'Recommended For Your Taste'}
-                  </span>
+                <div className="text-accent text-[clamp(0.68rem,calc(0.62rem+0.15vw),0.78rem)] font-semibold uppercase tracking-[0.14em] mb-1.5">
+                  {languageCode.startsWith('de')
+                    ? 'Für deinen Geschmack empfohlen'
+                    : 'Recommended For Your Taste'}
                 </div>
                 <h2
                   style={{
@@ -930,15 +923,11 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   : 'Trending Stars & Directors'}
               </h3>
             </div>
-            <div
-              data-tv-row="true"
-              className="flex overflow-x-auto gap-3.5 sm:gap-4 px-[var(--fluid-page-px)] pb-3 pt-1 no-scrollbar ios-touch-rail ios-snap-rail"
-            >
+            <div className="flex overflow-x-auto gap-3.5 sm:gap-4 px-[var(--fluid-page-px)] pb-3 pt-1 no-scrollbar ios-touch-rail ios-snap-rail">
               {trendingPeople.map((person) => (
                 <button
                   key={person.id}
                   type="button"
-                  data-tv-card="true"
                   onClick={() => {
                     haptics.light();
                     navigate(AppView.PERSON, {
@@ -947,7 +936,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
                       seedItem: person,
                     });
                   }}
-                  className="focusable group flex-shrink-0 flex flex-col items-center w-22 sm:w-24 text-center outline-none rounded-2xl p-1 ios-snap-card active:scale-95 transition-transform"
+                  className="focusable group flex-shrink-0 flex flex-col items-center w-22 sm:w-24 text-center outline-none rounded-2xl p-1 ios-snap-card active:scale-95 transition-transform cursor-pointer"
                 >
                   <div className="w-18 h-18 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-zinc-900 border border-white/15 group-hover:border-white transition-colors shadow-lg">
                     <SafeImage

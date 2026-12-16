@@ -144,20 +144,26 @@ const CinematicRowComponent: React.FC<CinematicRowProps> = ({
     );
   }
 
+  const isDe = tmdb.getLanguage().toLowerCase().startsWith('de');
+
   if (error && items.length === 0) {
     return (
       <div ref={containerRef} className="py-2.5 md:py-4 px-[var(--fluid-page-px)]">
-        <div className="flex items-center justify-between p-4 rounded-2xl bg-zinc-900/60">
+        <div className="flex items-center justify-between p-4 rounded-2xl bg-[#0E0E11] border border-white/[0.08]">
           <div>
             <h3 className="text-[length:var(--fluid-h3)] font-bold text-white">{title}</h3>
-            <p className="text-xs text-zinc-400">Could not load this strip right now.</p>
+            <p className="text-xs text-zinc-400">
+              {isDe
+                ? 'Diese Reihe konnte gerade nicht geladen werden.'
+                : 'Could not load this strip right now.'}
+            </p>
           </div>
           <button
             type="button"
             onClick={loadRow}
-            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0"
+            className="min-h-[40px] px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-semibold flex items-center gap-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <RefreshCw size={14} /> Retry
+            <RefreshCw size={14} /> {isDe ? 'Erneut versuchen' : 'Retry'}
           </button>
         </div>
       </div>
@@ -172,10 +178,8 @@ const CinematicRowComponent: React.FC<CinematicRowProps> = ({
       <div className="relative z-10 px-[var(--fluid-page-px)] mb-2 md:mb-3 flex items-end justify-between">
         <button
           type="button"
-          tabIndex={-1}
-          data-tv-ignore="true"
           onClick={onExtend}
-          className="text-left cursor-pointer group/title focus:outline-none"
+          className="focusable-rounded text-left cursor-pointer group/title rounded-lg"
         >
           <h3 className="text-[length:var(--fluid-h2)] font-bold text-white tracking-tight flex items-center gap-1.5">
             <span>{title}</span>
@@ -187,35 +191,30 @@ const CinematicRowComponent: React.FC<CinematicRowProps> = ({
           </h3>
         </button>
 
-        {/* Desktop & Smart TV Pointer Nav Controls (Ignored by D-Pad Remote) */}
+        {/* Desktop Scroll Controls */}
         <div className="hidden sm:flex items-center gap-1.5 opacity-80 group-hover/row:opacity-100 transition-opacity duration-200">
           <button
             type="button"
-            tabIndex={-1}
-            data-tv-ignore="true"
             onClick={() => scroll('left')}
-            aria-label="Scroll left"
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white hover:text-black text-white border border-white/[0.1] transition-all active:scale-95 cursor-pointer"
+            aria-label={isDe ? 'Nach links scrollen' : 'Scroll left'}
+            className="focusable-rounded w-10 h-10 flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white hover:text-black text-white border border-white/[0.1] transition-colors active:scale-95 cursor-pointer"
           >
             <ChevronLeft size={17} />
           </button>
           <button
             type="button"
-            tabIndex={-1}
-            data-tv-ignore="true"
             onClick={() => scroll('right')}
-            aria-label="Scroll right"
-            className="min-w-[36px] min-h-[36px] flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white hover:text-black text-white border border-white/[0.1] transition-all active:scale-95 cursor-pointer"
+            aria-label={isDe ? 'Nach rechts scrollen' : 'Scroll right'}
+            className="focusable-rounded w-10 h-10 flex items-center justify-center rounded-full bg-white/[0.08] hover:bg-white hover:text-black text-white border border-white/[0.1] transition-colors active:scale-95 cursor-pointer"
           >
             <ChevronRight size={17} />
           </button>
         </div>
       </div>
 
-      {/* Native 60fps Momentum Rail with TV Row Registration */}
+      {/* Native 60fps Momentum Rail */}
       <div
         ref={rowRef}
-        data-tv-row="true"
         className="relative z-10 flex overflow-x-auto overflow-y-hidden gap-[clamp(0.65rem,1.8vw,1rem)] px-[var(--fluid-page-px)] pb-3 pt-1 no-scrollbar ios-touch-rail ios-snap-rail items-stretch"
       >
         {items.map((item, idx) => (
@@ -236,16 +235,17 @@ const CinematicRowComponent: React.FC<CinematicRowProps> = ({
           </div>
         ))}
 
-        {/* "See All" End Card */}
-        <div
-          data-tv-ignore="true"
-          className="flex-shrink-0 flex items-center justify-center w-[64px] md:w-[84px] group/more cursor-pointer"
+        {/* End Chevron Action */}
+        <button
+          type="button"
+          aria-label={isDe ? `Alle in ${title} anzeigen` : `See all in ${title}`}
+          className="focusable-rounded flex-shrink-0 flex items-center justify-center w-[64px] md:w-[84px] group/more cursor-pointer rounded-2xl"
           onClick={onExtend}
         >
-          <div className="w-10 h-10 rounded-full bg-zinc-900 flex items-center justify-center text-zinc-400 group-hover/more:bg-white group-hover/more:text-black transition-all active:scale-95">
+          <div className="w-11 h-11 rounded-full bg-[#0E0E11] border border-white/10 flex items-center justify-center text-zinc-400 group-hover/more:bg-white group-hover/more:text-black transition-colors active:scale-95">
             <ChevronRight size={18} />
           </div>
-        </div>
+        </button>
       </div>
     </div>
   );

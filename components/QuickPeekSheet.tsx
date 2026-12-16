@@ -3,7 +3,7 @@ import { MediaItem, WatchProviderCountryData, AppView, resolveMediaType } from '
 import { TmdbService } from '../services/tmdb';
 import { haptics } from '../services/haptics';
 import { shareMediaItem } from '../services/share';
-import { Star, Plus, Check, Eye, Share2, Info, X, Tv, Film, Sparkles, Play } from 'lucide-react';
+import { Star, Plus, Check, Eye, Share2, Info, X, Tv, Film, Play } from 'lucide-react';
 
 interface QuickPeekSheetProps {
   tmdb: TmdbService;
@@ -43,14 +43,16 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
   useEffect(() => {
     if (!item) return;
     const t = window.setTimeout(() => primaryBtnRef.current?.focus(), 60);
-    const onTvBack = (e: Event) => {
-      e.preventDefault();
-      setItem(null);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setItem(null);
+      }
     };
-    window.addEventListener('mj:tv-back', onTvBack);
+    window.addEventListener('keydown', onKeyDown);
     return () => {
       window.clearTimeout(t);
-      window.removeEventListener('mj:tv-back', onTvBack);
+      window.removeEventListener('keydown', onKeyDown);
     };
   }, [item]);
 
@@ -88,11 +90,12 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
 
   if (!item) return null;
 
+  const isDe = tmdb.getLanguage().toLowerCase().startsWith('de');
   const resolvedType = resolveMediaType(item);
   const mediaKind: 'movie' | 'tv' = resolvedType === 'tv' ? 'tv' : 'movie';
   const inWatchlist = isInWatchlist(item.id, mediaKind);
   const isWatched = watchedCompositeKeys.has(`${mediaKind}:${item.id}`);
-  const title = item.title || item.name || 'Unbekannt';
+  const title = item.title || item.name || (isDe ? 'Unbekannt' : 'Untitled');
   const year = (item.release_date || item.first_air_date || '').split('-')[0];
   const backdropUrl = item.backdrop_path
     ? tmdb.getImageUrl(item.backdrop_path, 'w780')
@@ -136,7 +139,6 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
 
   return (
     <div
-      data-tv-scope="modal"
       className="fixed inset-0 z-[400] flex items-end justify-center bg-black/75 backdrop-blur-xl animate-fade-in"
       onClick={handleClose}
     >
@@ -146,7 +148,7 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
       >
         {/* Drag Handle */}
         <div className="flex justify-center pt-3 pb-2 cursor-pointer" onClick={handleClose}>
-          <div className="w-10 h-1.5 rounded-full bg-white/25" />
+          <div className="w-10 h-1 rounded-full bg-white/20" />
         </div>
 
         {/* Visual Header */}
@@ -161,26 +163,24 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
           <div className="absolute inset-0 bg-gradient-to-t from-[#101014] via-[#101014]/40 to-transparent" />
 
           <button
+            type="button"
             onClick={handleClose}
-            className="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white/80 active:scale-90 transition-transform"
+            aria-label={isDe ? 'Schließen' : 'Close'}
+            className="absolute top-3 right-3 w-11 h-11 rounded-full bg-black/60 backdrop-blur-md border border-white/15 flex items-center justify-center text-white/85 hover:text-white active:scale-90 transition-transform cursor-pointer"
           >
-            <X size={16} />
+            <X size={18} />
           </button>
-
-          <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md border border-white/10 text-[10px] font-black uppercase tracking-widest text-amber-400">
-            <Sparkles size={11} /> Quick Peek
-          </div>
 
           <div className="absolute bottom-3 left-4 right-4 flex items-end justify-between gap-3">
             <div>
-              <div className="flex items-center gap-2 text-[11px] font-bold text-zinc-300 mb-1">
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 text-white text-[10px] font-black uppercase">
+              <div className="flex items-center gap-2 text-[11px] font-semibold text-zinc-300 mb-1 tabular-nums">
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white/15 text-white text-[10px] font-bold">
                   {mediaKind === 'tv' ? <Tv size={10} /> : <Film size={10} />}
-                  {mediaKind === 'tv' ? 'Serie' : 'Film'}
+                  {mediaKind === 'tv' ? (isDe ? 'Serie' : 'Series') : isDe ? 'Film' : 'Movie'}
                 </span>
                 {year && <span>{year}</span>}
                 {Number(item.vote_average) > 0 ? (
-                  <span className="inline-flex items-center gap-1 text-amber-400 font-black">
+                  <span className="inline-flex items-center gap-1 text-amber-400 font-bold">
                     <Star size={11} className="fill-amber-400" />
                     {Number(item.vote_average).toFixed(1)}
                   </span>
@@ -190,16 +190,18 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
             </div>
 
             <button
+              type="button"
               onClick={() => handleOpenDetails(true)}
-              className="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center shrink-0 shadow-lg active:scale-90 transition-transform"
-              title="Trailer starten"
+              aria-label={isDe ? 'Trailer starten' : 'Play trailer'}
+              className="w-11 h-11 rounded-full bg-white text-black hover:bg-zinc-200 flex items-center justify-center shrink-0 shadow-lg active:scale-90 transition-transform cursor-pointer"
+              title={isDe ? 'Trailer starten' : 'Play trailer'}
             >
               <Play size={16} className="fill-black ml-0.5" />
             </button>
           </div>
         </div>
 
-        {/* Overview & Live Streaming Availability (Endpoint #7: /{type}/{id}/watch/providers) */}
+        {/* Overview & Live Streaming Availability */}
         <div className="px-5 pt-4 space-y-4">
           {item.overview && (
             <p className="text-xs text-zinc-300/90 leading-relaxed line-clamp-3">{item.overview}</p>
@@ -207,18 +209,20 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
 
           <div className="p-3 rounded-2xl bg-white/[0.04] border border-white/10">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[10px] font-black uppercase tracking-widest text-zinc-400">
-                Sofort-Verfügbarkeit
+              <span className="text-[11px] font-semibold text-zinc-400">
+                {isDe ? 'Verfügbarkeit' : 'Availability'}
               </span>
               {loadingProviders && (
-                <span className="text-[10px] text-zinc-500 animate-pulse">Prüfe Anbieter…</span>
+                <span className="text-[11px] text-zinc-500 animate-pulse">
+                  {isDe ? 'Prüfe Anbieter…' : 'Checking providers…'}
+                </span>
               )}
             </div>
 
             {!loadingProviders && flatrate.length > 0 ? (
               <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar">
                 <span className="text-[10px] font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-2 py-1 rounded-lg shrink-0">
-                  Flatrate Abo
+                  {isDe ? 'Im Abo' : 'Stream'}
                 </span>
                 {flatrate.slice(0, 6).map((p) => (
                   <div key={p.provider_id} className="flex items-center gap-1.5 shrink-0">
@@ -233,8 +237,8 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
               </div>
             ) : !loadingProviders && rentBuy.length > 0 ? (
               <div className="flex items-center gap-2.5 overflow-x-auto no-scrollbar">
-                <span className="text-[10px] font-bold text-amber-400 bg-amber-500/15 border border-amber-500/30 px-2 py-1 rounded-lg shrink-0">
-                  Leihen / Kaufen
+                <span className="text-[10px] font-bold text-zinc-300 bg-white/10 border border-white/15 px-2 py-1 rounded-lg shrink-0">
+                  {isDe ? 'Leihen / Kaufen' : 'Rent / Buy'}
                 </span>
                 {rentBuy.slice(0, 6).map((p) => (
                   <img
@@ -247,57 +251,69 @@ export const QuickPeekSheet: React.FC<QuickPeekSheetProps> = ({
                 ))}
               </div>
             ) : !loadingProviders ? (
-              <p className="text-xs text-zinc-500">Derzeit kein direktes Streaming-Abo gelistet.</p>
+              <p className="text-xs text-zinc-500">
+                {isDe
+                  ? 'Derzeit kein direktes Streaming-Abo gelistet.'
+                  : 'Currently no subscription stream listed.'}
+              </p>
             ) : null}
           </div>
 
-          {/* 4 Tactile iOS Context Actions */}
+          {/* 4 Tactile Context Actions */}
           <div className="grid grid-cols-4 gap-2 pt-1">
             <button
               ref={primaryBtnRef}
+              type="button"
               onClick={() => handleOpenDetails(false)}
-              className="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl bg-amber-500 text-black font-black text-[11px] active:scale-95 transition-transform shadow-lg shadow-amber-500/20"
+              className="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl bg-white hover:bg-zinc-200 text-black font-bold text-[11px] active:scale-95 transition-all cursor-pointer"
             >
-              <Info size={18} strokeWidth={2.5} />
+              <Info size={18} strokeWidth={2.2} />
               <span>Details</span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 haptics.medium();
                 onToggleWatchlist(item);
               }}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl border font-bold text-[11px] active:scale-95 transition-all ${
+              className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl border font-semibold text-[11px] active:scale-95 transition-all cursor-pointer ${
                 inWatchlist
-                  ? 'bg-amber-500/20 border-amber-500/50 text-amber-400'
-                  : 'bg-white/5 border-white/10 text-white'
+                  ? 'bg-accent/20 border-accent/50 text-white'
+                  : 'bg-white/[0.06] border-white/10 text-white hover:bg-white/[0.12]'
               }`}
             >
-              {inWatchlist ? <Check size={18} /> : <Plus size={18} />}
-              <span>{inWatchlist ? 'Gemerkt' : 'Watchlist'}</span>
+              {inWatchlist ? <Check size={18} className="text-accent" /> : <Plus size={18} />}
+              <span>{inWatchlist ? (isDe ? 'Gemerkt' : 'Saved') : 'Watchlist'}</span>
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 haptics.medium();
                 onToggleWatched(item);
               }}
-              className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl border font-bold text-[11px] active:scale-95 transition-all ${
+              className={`flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl border font-semibold text-[11px] active:scale-95 transition-all cursor-pointer ${
                 isWatched
-                  ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400'
-                  : 'bg-white/5 border-white/10 text-white'
+                  ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300'
+                  : 'bg-white/[0.06] border-white/10 text-white hover:bg-white/[0.12]'
               }`}
             >
               <Eye size={18} />
-              <span>{isWatched ? 'Gesehen' : 'Abhaken'}</span>
+              <span>
+                {isWatched ? (isDe ? 'Gesehen' : 'Watched') : isDe ? 'Abhaken' : 'Mark Seen'}
+              </span>
             </button>
 
             <button
+              type="button"
               onClick={handleShare}
-              className="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl bg-white/5 border border-white/10 text-white font-bold text-[11px] active:scale-95 transition-transform"
+              className="flex flex-col items-center justify-center gap-1.5 py-3 rounded-2xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-white font-semibold text-[11px] active:scale-95 transition-all cursor-pointer"
             >
               <Share2 size={18} />
-              <span>{shareToast ? 'Kopiert!' : 'Teilen'}</span>
+              <span>
+                {shareToast ? (isDe ? 'Kopiert!' : 'Copied!') : isDe ? 'Teilen' : 'Share'}
+              </span>
             </button>
           </div>
         </div>

@@ -46,26 +46,7 @@ export const STORAGE_KEYS = {
   INCLUDE_ADULT: 'tmdb_include_adult_v1',
   AUTOPLAY: 'tmdb_autoplay_v1',
   DATA_SAVER: 'tmdb_data_saver_v1',
-  TV_MODE: 'tmdb_tv_mode_v1',
 } as const;
-
-export type TvModePreference = 'auto' | 'on' | 'off';
-
-export function detectSmartTvEnvironment(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('tv') === '1' || params.get('mode') === 'tv') {
-      return true;
-    }
-    const ua = navigator.userAgent || '';
-    return /VIDAA|Hisense|SmartTV|SMART-TV|HbbTV|NetCast|Web0S|WebOS|Tizen|Viera|BRAVIA|AFT|GoogleTV|Android TV|AppleTV|Roku|PlayStation|Xbox|Large Screen|VEWD|Odin/i.test(
-      ua
-    );
-  } catch {
-    return false;
-  }
-}
 
 export interface ServerCacheStats {
   l1Entries: number;
@@ -92,9 +73,6 @@ interface ConfigContextValue {
   setAutoplay: (val: boolean) => void;
   dataSaver: boolean;
   setDataSaver: (val: boolean) => void;
-  tvMode: TvModePreference;
-  setTvMode: (val: TvModePreference) => void;
-  isTvMode: boolean;
   onboardingComplete: boolean;
   setOnboardingComplete: (val: boolean) => void;
   userGenres: number[];
@@ -141,35 +119,11 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
   const [autoplay, setAutoplayState] = useLocalStorage<boolean>(STORAGE_KEYS.AUTOPLAY, true);
   const [dataSaver, setDataSaverState] = useLocalStorage<boolean>(STORAGE_KEYS.DATA_SAVER, false);
-  const [tvMode, setTvMode] = useLocalStorage<TvModePreference>(STORAGE_KEYS.TV_MODE, 'auto');
-  const [autoDetectedTv, setAutoDetectedTv] = useState<boolean>(() => detectSmartTvEnvironment());
-
-  const isTvMode = tvMode === 'on' || (tvMode === 'auto' && autoDetectedTv);
 
   useEffect(() => {
-    if (typeof document !== 'undefined') {
-      document.documentElement.setAttribute('data-tv-mode', isTvMode ? 'true' : 'false');
-    }
     initPerformanceMonitor(dataSaver);
     syncHardwareTierAttributes(dataSaver);
-  }, [isTvMode, dataSaver]);
-
-  // Auto-enable TV mode when a VIDAA / Smart TV hardware remote key is pressed while in 'auto' mode
-  useEffect(() => {
-    if (typeof window === 'undefined' || tvMode !== 'auto' || autoDetectedTv) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      const code = e.keyCode || e.which;
-      if (
-        code === 461 || // VIDAA / LG webOS Back
-        code === 10009 || // Samsung Tizen Return
-        (code >= 403 && code <= 406) // VIDAA Color keys (Red/Green/Yellow/Blue)
-      ) {
-        setAutoDetectedTv(true);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, { passive: true });
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [tvMode, autoDetectedTv]);
+  }, [dataSaver]);
 
   const [onboardingComplete, setOnboardingCompleteState] = useLocalStorage<boolean>(
     STORAGE_KEYS.ONBOARDING_COMPLETE,
@@ -536,9 +490,6 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setAutoplay,
       dataSaver,
       setDataSaver,
-      tvMode,
-      setTvMode,
-      isTvMode,
       onboardingComplete,
       setOnboardingComplete,
       userGenres,
@@ -585,9 +536,6 @@ export const ConfigProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       setAutoplay,
       dataSaver,
       setDataSaver,
-      tvMode,
-      setTvMode,
-      isTvMode,
       onboardingComplete,
       setOnboardingComplete,
       userGenres,

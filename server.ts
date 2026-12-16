@@ -1916,6 +1916,30 @@ async function startServer() {
     });
   });
 
+  // --- 1B. CORS-Safe TMDB Poster Relay for Client Canvas Story Cards (SSRF-Locked) ---
+  app.get('/api/poster-proxy', async (req, res) => {
+    const rawPath = String(req.query.path || '').trim();
+    if (!/^\/[a-zA-Z0-9_\-]+\.(jpg|jpeg|png|webp)$/.test(rawPath)) {
+      res.status(400).json({ error: 'Invalid poster path' });
+      return;
+    }
+    try {
+      const upstream = await fetch(`https://image.tmdb.org/t/p/w342${rawPath}`);
+      if (!upstream.ok) {
+        res.status(upstream.status).end();
+        return;
+      }
+      const contentType = upstream.headers.get('content-type') || 'image/jpeg';
+      const buf = Buffer.from(await upstream.arrayBuffer());
+      res.setHeader('Content-Type', contentType);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+      res.send(buf);
+    } catch {
+      res.status(502).end();
+    }
+  });
+
   // --- 2. Two-Factor Authentication (2FA / RFC 6238 TOTP) Endpoints ---
 
   // Check 2FA status for current signed-in user (Apple, Google, or Email)

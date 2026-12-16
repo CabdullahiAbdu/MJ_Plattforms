@@ -11,8 +11,10 @@ import {
   ExternalLink,
   RefreshCw,
   AlertCircle,
+  Send,
 } from '../components/Icons';
 import { Share2, Tag } from 'lucide-react';
+import { RecommendModal } from '../components/RecommendModal';
 import { TmdbService } from '../services/tmdb';
 import { KinoCheckService } from '../services/kinoCheck';
 import { haptics } from '../services/haptics';
@@ -56,6 +58,8 @@ interface DetailViewProps {
   onToggleWatchlist: (item: MediaItem) => void;
   watchedEpisodes: number[];
   onToggleEpisode: (epId: number) => void;
+  onNotify?: (msg: string, type?: 'success' | 'info') => void;
+  onOpenFriendsTab?: () => void;
   isOverlay?: boolean;
 }
 
@@ -129,6 +133,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
   onToggleWatchlist,
   watchedEpisodes,
   onToggleEpisode,
+  onNotify,
+  onOpenFriendsTab,
   isOverlay,
 }) => {
   const initialCached = tmdb.peekAggregateDetails(id, type, view);
@@ -184,6 +190,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const [showAllRecommendations, setShowAllRecommendations] = useState(false);
   const [recTab, setRecTab] = useState<'recommendations' | 'similar'>('recommendations');
   const [isRatingOpen, setIsRatingOpen] = useState(false);
+  const [isRecommendOpen, setIsRecommendOpen] = useState(false);
   const [userRating, setUserRating] = useState(7.5);
   const [existingRating, setExistingRating] = useState<number | null>(null);
   const [isSubmittingRating, setIsSubmittingRating] = useState(false);
@@ -539,6 +546,34 @@ export const DetailView: React.FC<DetailViewProps> = ({
     if (onBack) onBack();
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (lightboxIndex !== null) {
+          e.preventDefault();
+          setLightboxIndex(null);
+        } else if (isRatingOpen) {
+          e.preventDefault();
+          setIsRatingOpen(false);
+        } else if (activeKeyword) {
+          e.preventDefault();
+          setActiveKeyword(null);
+        }
+      } else if (lightboxIndex !== null && (detailState.backdrops?.length || 0) > 1) {
+        const total = detailState.backdrops!.length;
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          setLightboxIndex((prev) => (prev === null ? null : (prev - 1 + total) % total));
+        } else if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          setLightboxIndex((prev) => (prev === null ? null : (prev + 1) % total));
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [lightboxIndex, isRatingOpen, activeKeyword, detailState.backdrops]);
+
   // Endpoint #2: Fetch season episodes AND season-specific watch providers simultaneously with 0ms in-memory cache & Zero-CLS skeletons
   const changeSeason = async (seasonNum: number) => {
     if (!detailState.item) return;
@@ -648,7 +683,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
   if (detailState.loading && !detailState.item) {
     return (
       <div className="flex items-center justify-center h-screen bg-black">
-        <div className="w-10 h-10 border-3 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+        <div className="w-9 h-9 border-2 border-white/75 border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
@@ -708,7 +743,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
   const isPerson = view === AppView.PERSON;
   const isCompany = view === AppView.COMPANY;
 
-  const title = i.title || i.name || 'Untitled';
+  const isDe = tmdb.getLanguage().toLowerCase().startsWith('de');
+  const title = i.title || i.name || (isDe ? 'Unbekannt' : 'Untitled');
   const originalTitle = i.original_title || i.original_name || null;
   const backdrop = i.backdrop_path || i.profile_path || i.poster_path;
   const poster = i.poster_path || i.profile_path || i.logo_path || i.backdrop_path;
@@ -816,11 +852,11 @@ export const DetailView: React.FC<DetailViewProps> = ({
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      className={`relative bg-black min-h-screen pb-36 overflow-x-hidden text-zinc-100 font-sans selection:bg-indigo-500/30 will-change-transform ${
+      className={`relative bg-black min-h-screen pb-36 overflow-x-hidden text-zinc-100 font-sans selection:bg-accent/30 will-change-transform ${
         isOverlay ? 'pt-0' : 'animate-fade-in'
       }`}
     >
-      {/* --- SAFE-AREA TOP NAV + PROGRESSIVE BLURRED STICKY HEADER (Feature #4) --- */}
+      {/* --- SAFE-AREA TOP NAV + PROGRESSIVE BLURRED STICKY HEADER --- */}
       <div
         style={{
           paddingTop: 'max(0.75rem, calc(env(safe-area-inset-top) + 0.4rem))',
@@ -828,22 +864,22 @@ export const DetailView: React.FC<DetailViewProps> = ({
         }}
         className={`fixed top-0 left-0 w-full z-50 flex justify-between items-center pb-2.5 transition-all duration-300 ${
           showStickyHeader
-            ? 'bg-black/80 backdrop-blur-2xl border-b border-white/10 shadow-xl'
+            ? 'bg-black/82 backdrop-blur-2xl border-b border-white/[0.08] shadow-xl'
             : 'pointer-events-none'
         }`}
       >
         <button
           type="button"
           onClick={handleBackClick}
-          aria-label="Go Back"
-          className="pointer-events-auto min-w-[42px] min-h-[42px] flex items-center justify-center bg-black/60 backdrop-blur-xl p-2.5 rounded-full hover:bg-white/15 transition-all border border-white/15 text-white group shadow-lg active:scale-95"
+          aria-label={isDe ? 'Zurück' : 'Back'}
+          className="pointer-events-auto w-11 h-11 flex items-center justify-center bg-black/60 backdrop-blur-xl rounded-full hover:bg-white/15 transition-all border border-white/15 text-white group shadow-lg active:scale-95 cursor-pointer"
         >
           <ChevronLeft size={22} className="group-hover:-translate-x-0.5 transition-transform" />
         </button>
 
         {showStickyHeader && (
           <div className="flex-1 px-3 text-center truncate">
-            <span className="text-sm font-black text-white truncate">{title}</span>
+            <span className="text-sm font-bold text-white truncate">{title}</span>
           </div>
         )}
 
@@ -852,21 +888,20 @@ export const DetailView: React.FC<DetailViewProps> = ({
             <button
               type="button"
               onClick={handleStopTrailer}
-              className="bg-black/70 backdrop-blur-xl px-4 py-2 rounded-full text-white hover:bg-white hover:text-black font-bold text-xs sm:text-sm transition-all border border-white/15 flex items-center gap-2 shadow-2xl"
+              className="bg-black/75 backdrop-blur-xl px-4 h-11 rounded-full text-white hover:bg-white hover:text-black font-semibold text-xs sm:text-sm transition-all border border-white/15 flex items-center gap-2 shadow-2xl cursor-pointer"
             >
-              <X size={15} /> Trailer beenden
+              <X size={15} /> {isDe ? 'Trailer beenden' : 'Close Trailer'}
             </button>
           )}
 
-          {/* Feature #10: Native iOS Share Sheet Button */}
           <button
             type="button"
             onClick={handleNativeShare}
-            aria-label="Teilen"
-            title="Teilen"
-            className="min-w-[42px] min-h-[42px] flex items-center justify-center bg-black/60 backdrop-blur-xl p-2.5 rounded-full hover:bg-white/15 transition-all border border-white/15 text-white shadow-lg active:scale-95"
+            aria-label={shareCopied ? (isDe ? 'Link kopiert' : 'Link copied') : isDe ? 'Teilen' : 'Share'}
+            title={shareCopied ? (isDe ? 'Kopiert' : 'Copied') : isDe ? 'Teilen' : 'Share'}
+            className="w-11 h-11 flex items-center justify-center bg-black/60 backdrop-blur-xl rounded-full hover:bg-white/15 transition-all border border-white/15 text-white shadow-lg active:scale-95 cursor-pointer"
           >
-            <Share2 size={18} />
+            {shareCopied ? <Check size={18} className="text-emerald-400" /> : <Share2 size={18} />}
           </button>
         </div>
       </div>
@@ -962,7 +997,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
               {/* Metadata Line (Frameless Apple TV+ Editorial Row) */}
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 text-[clamp(0.75rem,2.1vw,0.875rem)] font-semibold text-zinc-300 tabular-nums">
-                {isCollection && <span className="text-indigo-400">Filmreihe</span>}
+                {isCollection && <span className="text-accent">{isDe ? 'Filmreihe' : 'Collection'}</span>}
                 {i.vote_average > 0 && (
                   <>
                     {isCollection && <span aria-hidden="true">·</span>}
@@ -1039,14 +1074,14 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       setIsTrailerImmersed(true);
                     }}
                     style={{
-                      height: 'clamp(2.6rem, 6dvh, 3.25rem)',
-                      paddingInline: 'clamp(1rem, 3.5vw, 1.65rem)',
-                      fontSize: 'clamp(0.75rem, 2.1vw, 0.9rem)',
+                      height: 'clamp(2.75rem, 6dvh, 3.25rem)',
+                      paddingInline: 'clamp(1.1rem, 3.5vw, 1.65rem)',
+                      fontSize: 'clamp(0.78rem, 2.1vw, 0.9rem)',
                     }}
-                    className="group bg-white text-black rounded-xl font-bold transition-all active:scale-95 flex items-center gap-2 shadow-xl whitespace-nowrap shrink-0"
+                    className="group bg-white text-black hover:bg-zinc-200 rounded-xl font-bold transition-all active:scale-95 flex items-center gap-2 shadow-xl whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Play size={16} fill="currentColor" />
-                    <span>Trailer abspielen</span>
+                    <span>{isDe ? 'Trailer abspielen' : 'Play Trailer'}</span>
                   </button>
                 )}
 
@@ -1057,23 +1092,28 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     rel="noopener noreferrer"
                     onClick={() => haptics.light()}
                     style={{
-                      height: 'clamp(2.6rem, 6dvh, 3.25rem)',
-                      paddingInline: 'clamp(0.95rem, 3.2vw, 1.5rem)',
-                      fontSize: 'clamp(0.75rem, 2.1vw, 0.9rem)',
+                      height: 'clamp(2.75rem, 6dvh, 3.25rem)',
+                      paddingInline: 'clamp(1rem, 3.2vw, 1.5rem)',
+                      fontSize: 'clamp(0.78rem, 2.1vw, 0.9rem)',
                     }}
                     className={`group rounded-xl font-bold transition-all active:scale-95 flex items-center gap-2 backdrop-blur-md shadow-lg border whitespace-nowrap shrink-0 ${
-                      primaryMatchedProvider
-                        ? 'bg-emerald-500 border-emerald-400 text-black hover:bg-emerald-400'
-                        : 'bg-white/10 border-white/10 text-white hover:bg-white/20'
+                      !trailerKey
+                        ? 'bg-white text-black border-white hover:bg-zinc-200'
+                        : 'bg-white/[0.10] border-white/15 text-white hover:bg-white/[0.18]'
                     }`}
                   >
-                    <ExternalLink size={16} />
+                    {primaryMatchedProvider && trailerKey && (
+                      <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+                    )}
+                    <ExternalLink size={15} />
                     <span>
                       {primaryMatchedProvider
-                        ? `Streamen bei ${primaryMatchedProvider.provider_name}`
+                        ? `${isDe ? 'Streamen bei' : 'Stream on'} ${primaryMatchedProvider.provider_name}`
                         : otherFlatrateProviders[0]
-                        ? `Streamen bei ${otherFlatrateProviders[0].provider_name}`
-                        : 'Streaming-Optionen'}
+                        ? `${isDe ? 'Streamen bei' : 'Stream on'} ${otherFlatrateProviders[0].provider_name}`
+                        : isDe
+                        ? 'Streaming-Optionen'
+                        : 'Watch Options'}
                     </span>
                   </a>
                 )}
@@ -1085,18 +1125,18 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     onToggleWatchlist({ ...(item as MediaItem), media_type: isTv ? 'tv' : 'movie' });
                   }}
                   style={{
-                    height: 'clamp(2.6rem, 6dvh, 3.25rem)',
-                    paddingInline: 'clamp(0.9rem, 3vw, 1.35rem)',
-                    fontSize: 'clamp(0.75rem, 2.1vw, 0.9rem)',
+                    height: 'clamp(2.75rem, 6dvh, 3.25rem)',
+                    paddingInline: 'clamp(0.95rem, 3vw, 1.35rem)',
+                    fontSize: 'clamp(0.78rem, 2.1vw, 0.9rem)',
                   }}
-                  className={`group rounded-xl font-bold border transition-all active:scale-95 flex items-center gap-2 backdrop-blur-md whitespace-nowrap shrink-0 ${
+                  className={`group rounded-xl font-bold border transition-all active:scale-95 flex items-center gap-2 backdrop-blur-md whitespace-nowrap shrink-0 cursor-pointer ${
                     isInWatchlist
-                      ? 'bg-green-500/20 border-green-500/50 text-green-300'
-                      : 'bg-white/10 border-white/10 hover:bg-white/20 text-white'
+                      ? 'bg-accent/20 border-accent/50 text-white'
+                      : 'bg-white/[0.08] border-white/12 hover:bg-white/[0.16] text-white'
                   }`}
                 >
-                  {isInWatchlist ? <Check size={16} /> : <Plus size={16} />}
-                  <span>{isInWatchlist ? 'In Watchlist' : 'Watchlist'}</span>
+                  {isInWatchlist ? <Check size={16} className="text-accent" /> : <Plus size={16} />}
+                  <span>{isInWatchlist ? (isDe ? 'In Watchlist' : 'Saved') : 'Watchlist'}</span>
                 </button>
 
                 <button
@@ -1105,33 +1145,36 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     haptics.light();
                     setIsRatingOpen(true);
                   }}
-                  aria-label="Rate title"
+                  aria-label={isDe ? 'Titel bewerten' : 'Rate title'}
                   style={{
-                    height: 'clamp(2.6rem, 6dvh, 3.25rem)',
-                    width: 'clamp(2.6rem, 6dvh, 3.25rem)',
+                    height: 'clamp(2.75rem, 6dvh, 3.25rem)',
+                    width: 'clamp(2.75rem, 6dvh, 3.25rem)',
                   }}
-                  className={`rounded-xl font-bold border flex items-center justify-center transition-all active:scale-95 backdrop-blur-md shrink-0 ${
+                  className={`rounded-xl font-bold border flex items-center justify-center transition-all active:scale-95 backdrop-blur-md shrink-0 cursor-pointer ${
                     existingRating
-                      ? 'bg-yellow-500 text-black border-yellow-500'
-                      : 'bg-white/10 border-white/10 text-white hover:bg-white/20'
+                      ? 'bg-white/[0.16] border-white/30 text-amber-400'
+                      : 'bg-white/[0.08] border-white/12 text-white hover:bg-white/[0.16]'
                   }`}
                 >
                   <Star size={16} fill={existingRating ? 'currentColor' : 'none'} />
                 </button>
 
-                {/* Feature #10: Native Share Action */}
                 <button
                   type="button"
-                  onClick={handleNativeShare}
-                  aria-label="Share title"
-                  style={{
-                    height: 'clamp(2.6rem, 6dvh, 3.25rem)',
-                    paddingInline: 'clamp(0.75rem, 2.5vw, 1.1rem)',
+                  onClick={() => {
+                    haptics.light();
+                    setIsRecommendOpen(true);
                   }}
-                  className="rounded-xl font-bold border border-white/10 bg-white/10 hover:bg-white/20 text-white flex items-center justify-center gap-1.5 transition-all active:scale-95 backdrop-blur-md shrink-0 text-xs"
+                  aria-label={isDe ? 'Freunden empfehlen' : 'Recommend to friends'}
+                  style={{
+                    height: 'clamp(2.75rem, 6dvh, 3.25rem)',
+                    paddingInline: 'clamp(0.9rem, 2.8vw, 1.25rem)',
+                    fontSize: 'clamp(0.78rem, 2.1vw, 0.9rem)',
+                  }}
+                  className="rounded-xl font-bold border border-white/12 bg-white/[0.08] hover:bg-white/[0.16] text-white flex items-center justify-center gap-1.5 transition-all active:scale-95 backdrop-blur-md whitespace-nowrap shrink-0 cursor-pointer"
                 >
-                  <Share2 size={15} />
-                  {shareCopied && <span>Kopiert!</span>}
+                  <Send size={15} />
+                  <span>{isDe ? 'Empfehlen' : 'Recommend'}</span>
                 </button>
               </div>
             )}
@@ -1281,18 +1324,18 @@ export const DetailView: React.FC<DetailViewProps> = ({
                       <button
                         type="button"
                         onClick={() => scrollHorizontally(castScrollRef, 'left')}
-                        aria-label="Scroll Cast Left"
-                        className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                        aria-label={isDe ? 'Besetzung nach links scrollen' : 'Scroll cast left'}
+                        className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        <ChevronLeft size={16} />
+                        <ChevronLeft size={17} />
                       </button>
                       <button
                         type="button"
                         onClick={() => scrollHorizontally(castScrollRef, 'right')}
-                        aria-label="Scroll Cast Right"
-                        className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                        aria-label={isDe ? 'Besetzung nach rechts scrollen' : 'Scroll cast right'}
+                        className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors cursor-pointer"
                       >
-                        <ChevronRight size={16} />
+                        <ChevronRight size={17} />
                       </button>
                     </div>
                   </div>
@@ -1325,8 +1368,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
                             className="w-full h-full object-cover"
                           />
                           {person.total_episode_count && person.total_episode_count > 0 && (
-                            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md border border-white/15 text-[9px] font-black text-amber-400 tabular-nums">
-                              {person.total_episode_count} Flg.
+                            <span className="absolute bottom-1.5 right-1.5 px-1.5 py-0.5 rounded-md bg-black/75 backdrop-blur-md border border-white/12 text-[10px] font-semibold text-zinc-200 tabular-nums">
+                              {person.total_episode_count} {isDe ? 'Flg.' : 'Ep.'}
                             </span>
                           )}
                         </div>
@@ -1363,18 +1406,18 @@ export const DetailView: React.FC<DetailViewProps> = ({
                     <button
                       type="button"
                       onClick={() => scrollHorizontally(stillsScrollRef, 'left')}
-                      aria-label="Scroll Stills Left"
-                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                      aria-label={isDe ? 'Szenenbilder nach links scrollen' : 'Scroll stills left'}
+                      className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors cursor-pointer"
                     >
-                      <ChevronLeft size={16} />
+                      <ChevronLeft size={17} />
                     </button>
                     <button
                       type="button"
                       onClick={() => scrollHorizontally(stillsScrollRef, 'right')}
-                      aria-label="Scroll Stills Right"
-                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                      aria-label={isDe ? 'Szenenbilder nach rechts scrollen' : 'Scroll stills right'}
+                      className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors cursor-pointer"
                     >
-                      <ChevronRight size={16} />
+                      <ChevronRight size={17} />
                     </button>
                   </div>
                 </div>
@@ -1750,7 +1793,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
                         key={kw.id}
                         type="button"
                         onClick={() => handleOpenKeyword(kw)}
-                        className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-amber-500/20 border border-white/10 hover:border-amber-500/40 text-xs font-semibold text-zinc-300 hover:text-amber-300 transition-all active:scale-95"
+                        className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-accent/15 border border-white/10 hover:border-accent/40 text-xs font-semibold text-zinc-300 hover:text-white transition-all active:scale-95 cursor-pointer"
                       >
                         #{kw.name}
                       </button>
@@ -1840,18 +1883,18 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 <button
                   type="button"
                   onClick={() => scrollHorizontally(reviewScrollRef, 'left')}
-                  aria-label="Scroll Reviews Left"
-                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                  aria-label={isDe ? 'Kritiken nach links scrollen' : 'Scroll reviews left'}
+                  className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <ChevronLeft size={16} />
+                  <ChevronLeft size={17} />
                 </button>
                 <button
                   type="button"
                   onClick={() => scrollHorizontally(reviewScrollRef, 'right')}
-                  aria-label="Scroll Reviews Right"
-                  className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+                  aria-label={isDe ? 'Kritiken nach rechts scrollen' : 'Scroll reviews right'}
+                  className="w-10 h-10 rounded-full bg-white/[0.08] hover:bg-white/[0.16] text-white flex items-center justify-center transition-colors cursor-pointer"
                 >
-                  <ChevronRight size={16} />
+                  <ChevronRight size={17} />
                 </button>
               </div>
             </div>
@@ -1966,12 +2009,12 @@ export const DetailView: React.FC<DetailViewProps> = ({
           >
             <div className="flex items-center justify-between gap-4 pb-4 mb-6 border-b border-white/10 sticky top-0 bg-black/80 backdrop-blur-xl z-20 pt-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                <div className="w-9 h-9 rounded-xl bg-accent/15 border border-accent/35 flex items-center justify-center text-accent">
                   <Tag size={16} />
                 </div>
                 <div>
-                  <span className="text-[10px] font-black uppercase tracking-widest text-amber-400">
-                    Themen-Explorer
+                  <span className="text-[11px] font-semibold text-zinc-400">
+                    {isDe ? 'Themen-Explorer' : 'Topic Explorer'}
                   </span>
                   <h3 className="text-lg sm:text-xl font-black text-white">
                     #{activeKeyword.name}
@@ -1981,7 +2024,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveKeyword(null)}
-                className="w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white"
+                aria-label={isDe ? 'Schließen' : 'Close'}
+                className="w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -1989,7 +2033,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
             {loadingKeyword ? (
               <div className="py-20 flex justify-center">
-                <div className="w-9 h-9 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                <div className="w-9 h-9 border-2 border-white/75 border-t-transparent rounded-full animate-spin" />
               </div>
             ) : keywordItems.length > 0 ? (
               <TetrisGrid
@@ -2002,14 +2046,16 @@ export const DetailView: React.FC<DetailViewProps> = ({
               />
             ) : (
               <p className="text-center text-zinc-400 py-16">
-                Keine weiteren Titel für dieses Schlagwort gefunden.
+                {isDe
+                  ? 'Keine weiteren Titel für dieses Schlagwort gefunden.'
+                  : 'No additional titles found for this topic.'}
               </p>
             )}
           </div>
         </div>
       )}
 
-      {/* Fullscreen Lightbox for Scene Stills (Szenenbilder) */}
+      {/* Fullscreen Lightbox for Scene Stills */}
       {lightboxIndex !== null && backdrops[lightboxIndex] && (
         <div
           onClick={() => setLightboxIndex(null)}
@@ -2030,8 +2076,8 @@ export const DetailView: React.FC<DetailViewProps> = ({
                 e.stopPropagation();
                 setLightboxIndex(null);
               }}
-              aria-label="Close Lightbox"
-              className="pointer-events-auto w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors"
+              aria-label={isDe ? 'Vollbild schließen' : 'Close fullscreen'}
+              className="pointer-events-auto w-11 h-11 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-colors cursor-pointer"
             >
               <X size={20} />
             </button>
@@ -2043,7 +2089,7 @@ export const DetailView: React.FC<DetailViewProps> = ({
           >
             <img
               src={tmdb.getImageUrl(backdrops[lightboxIndex].file_path, 'w1280')}
-              alt={`${title} Szene ${lightboxIndex + 1}`}
+              alt={`${title} ${isDe ? 'Szene' : 'Still'} ${lightboxIndex + 1}`}
               referrerPolicy="no-referrer"
               className="max-w-full max-h-[82dvh] rounded-2xl object-contain shadow-2xl"
             />
@@ -2055,16 +2101,16 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   onClick={() =>
                     setLightboxIndex((lightboxIndex - 1 + backdrops.length) % backdrops.length)
                   }
-                  aria-label="Previous Scene"
-                  className="absolute left-3 sm:left-5 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center backdrop-blur-xl transition-all active:scale-95"
+                  aria-label={isDe ? 'Vorherige Szene' : 'Previous scene'}
+                  className="absolute left-3 sm:left-5 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center backdrop-blur-xl transition-all active:scale-95 cursor-pointer"
                 >
                   <ChevronLeft size={22} />
                 </button>
                 <button
                   type="button"
                   onClick={() => setLightboxIndex((lightboxIndex + 1) % backdrops.length)}
-                  aria-label="Next Scene"
-                  className="absolute right-3 sm:right-5 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center backdrop-blur-xl transition-all active:scale-95"
+                  aria-label={isDe ? 'Nächste Szene' : 'Next scene'}
+                  className="absolute right-3 sm:right-5 w-11 h-11 rounded-full bg-black/60 hover:bg-black/80 border border-white/15 text-white flex items-center justify-center backdrop-blur-xl transition-all active:scale-95 cursor-pointer"
                 >
                   <ChevronRight size={22} />
                 </button>
@@ -2076,29 +2122,40 @@ export const DetailView: React.FC<DetailViewProps> = ({
 
       {/* Rating Modal */}
       {isRatingOpen && (
-        <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 animate-fade-in">
-          <div className="bg-zinc-900 border border-white/10 rounded-3xl p-6 sm:p-8 w-full max-w-md text-center relative shadow-2xl">
+        <div
+          onClick={() => setIsRatingOpen(false)}
+          className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 animate-fade-in"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#111114] border border-white/10 rounded-3xl p-6 sm:p-8 w-full max-w-md text-center relative shadow-2xl"
+          >
             <button
               type="button"
               onClick={() => setIsRatingOpen(false)}
-              className="absolute top-5 right-5 text-zinc-500 hover:text-white"
+              aria-label={isDe ? 'Schließen' : 'Close'}
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] flex items-center justify-center text-zinc-400 hover:text-white transition-colors cursor-pointer"
             >
-              <X size={20} />
+              <X size={18} />
             </button>
 
-            <h3 className="text-xl font-bold text-white mb-1">Titel bewerten</h3>
+            <h3 className="text-xl font-bold text-white mb-1">
+              {isDe ? 'Titel bewerten' : 'Rate Title'}
+            </h3>
             <p className="text-zinc-400 text-sm mb-6 line-clamp-1">{title}</p>
 
             {ratingSuccess ? (
               <div className="py-8 flex flex-col items-center animate-fade-in">
-                <div className="w-14 h-14 bg-green-500 rounded-full flex items-center justify-center text-black mb-3">
-                  <Check size={28} strokeWidth={4} />
+                <div className="w-14 h-14 bg-emerald-500 rounded-full flex items-center justify-center text-black mb-3">
+                  <Check size={28} strokeWidth={3.5} />
                 </div>
-                <span className="text-lg font-bold text-white">Gespeichert</span>
+                <span className="text-lg font-bold text-white">
+                  {isDe ? 'Gespeichert' : 'Saved'}
+                </span>
               </div>
             ) : (
               <>
-                <div className="text-5xl sm:text-6xl font-black text-accent mb-6 font-mono tabular-nums">
+                <div className="text-5xl sm:text-6xl font-black text-accent mb-6 font-display tabular-nums">
                   {userRating.toFixed(1)}
                 </div>
 
@@ -2109,16 +2166,23 @@ export const DetailView: React.FC<DetailViewProps> = ({
                   step="0.5"
                   value={userRating}
                   onChange={(e) => setUserRating(parseFloat(e.target.value))}
-                  className="w-full h-3 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-indigo-500 mb-7"
+                  aria-label={isDe ? 'Bewertung von 0,5 bis 10' : 'Rating from 0.5 to 10'}
+                  className="w-full h-2.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-[rgb(var(--accent-color))] mb-7"
                 />
 
                 <button
                   type="button"
                   onClick={handleRate}
                   disabled={isSubmittingRating}
-                  className="w-full bg-white text-black font-bold py-3.5 rounded-xl active:scale-[0.98] transition-all"
+                  className="w-full bg-white hover:bg-zinc-200 text-black font-bold py-3.5 rounded-xl active:scale-[0.98] transition-all cursor-pointer"
                 >
-                  {isSubmittingRating ? 'Wird gespeichert...' : 'Bewertung speichern'}
+                  {isSubmittingRating
+                    ? isDe
+                      ? 'Wird gespeichert...'
+                      : 'Saving...'
+                    : isDe
+                    ? 'Bewertung speichern'
+                    : 'Save Rating'}
                 </button>
               </>
             )}
@@ -2126,12 +2190,16 @@ export const DetailView: React.FC<DetailViewProps> = ({
         </div>
       )}
 
-      <style>{`
-        .mask-image-b-fade {
-          mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
-          -webkit-mask-image: linear-gradient(to bottom, black 50%, transparent 100%);
-        }
-      `}</style>
+      {isRecommendOpen && isMedia && item && (
+        <RecommendModal
+          item={{ ...(item as MediaItem), media_type: isTv ? 'tv' : 'movie' }}
+          tmdb={tmdb}
+          language={tmdb.getLanguage()}
+          onClose={() => setIsRecommendOpen(false)}
+          onSent={(msg) => onNotify?.(msg, 'success')}
+          onOpenFriendsTab={onOpenFriendsTab}
+        />
+      )}
     </div>
   );
 };
